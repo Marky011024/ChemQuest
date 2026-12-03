@@ -23,7 +23,7 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         "Catalyst Chronicles", "Ion Forge", "Orbital Overlap", "Electron Ocean", "Element Crucible"
     };
     private Transform achievementsPanel;
-    private Transform preTestResults, postTestResults;
+    private Transform testResultsButton, testResultsPanel, preTestResults, postTestResults;
 
     private void Start()
     {
@@ -175,22 +175,57 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
 
     private void BuildTestResults(Transform root)
     {
+        const string entry = "TestResultsButton";
         const string pre = "PreTestResultsButton", post = "PostTestResultsButton";
-        if (root.Find(pre) == null)
-            AddButton(root, pre, "PRE-TEST RESULTS", new Vector2(475, 220), new Vector2(266, 54), MidNavy);
-        if (root.Find(post) == null)
-            AddButton(root, post, "POST-TEST RESULTS", new Vector2(475, 154), new Vector2(266, 54), MidNavy);
-        preTestResults = root.Find(pre);
-        postTestResults = root.Find(post);
-        Bind(root, pre, () => GetComponent<ChemQuestAssessmentGate>()?.OpenResults(false));
-        Bind(root, post, () => GetComponent<ChemQuestAssessmentGate>()?.OpenResults(true));
+        root.Find(pre)?.gameObject.SetActive(false);
+        root.Find(post)?.gameObject.SetActive(false);
+
+        if (root.Find(entry) == null)
+            AddButton(root, entry, "TEST RESULTS", new Vector2(469, 222), new Vector2(296, 58), MidNavy);
+        testResultsButton = root.Find(entry);
+
+        testResultsPanel = root.parent.Find("TestResultsPanel");
+        if (testResultsPanel == null)
+        {
+            testResultsPanel = CreateAwardPanel(root.parent, "TestResultsPanel", "TEST RESULTS");
+            Panel(testResultsPanel, "ResultsCard", Vector2.zero, new Vector2(720, 300), MidNavy);
+            AddButton(testResultsPanel, pre, "PRE-TEST", new Vector2(0, 58), new Vector2(632, 78), Teal);
+            AddButton(testResultsPanel, post, "POST-TEST", new Vector2(0, -58), new Vector2(632, 78), Teal);
+        }
+
+        preTestResults = testResultsPanel.Find(pre);
+        postTestResults = testResultsPanel.Find(post);
+        Bind(testResultsPanel, pre, () => GetComponent<ChemQuestAssessmentGate>()?.OpenResults(false));
+        Bind(testResultsPanel, post, () => GetComponent<ChemQuestAssessmentGate>()?.OpenResults(true));
+        Bind(testResultsPanel, "BackButton", () => testResultsPanel.gameObject.SetActive(false));
+        Bind(root, entry, () =>
+        {
+            RefreshTestResults();
+            testResultsPanel.SetAsLastSibling();
+            testResultsPanel.gameObject.SetActive(true);
+        });
+        testResultsPanel.gameObject.SetActive(false);
         RefreshTestResults();
     }
 
     internal void RefreshTestResults()
     {
-        if (preTestResults != null) preTestResults.gameObject.SetActive(ChemQuestAssessmentGate.PreCompleted);
-        if (postTestResults != null) postTestResults.gameObject.SetActive(ChemQuestAssessmentGate.PostCompleted);
+        bool pre = ChemQuestAssessmentGate.PreCompleted;
+        bool post = ChemQuestAssessmentGate.PostCompleted;
+        if (testResultsButton != null) testResultsButton.gameObject.SetActive(pre || post);
+        UpdateResultRow(preTestResults, pre, post ? 58 : 0, "PRE-TEST", ChemQuestAssessmentGate.PreScore);
+        UpdateResultRow(postTestResults, post, pre ? -58 : 0, "POST-TEST", ChemQuestAssessmentGate.PostScore);
+    }
+
+    private static void UpdateResultRow(Transform row, bool completed, float y, string title, string scoreKey)
+    {
+        if (row == null) return;
+        row.gameObject.SetActive(completed);
+        if (!completed) return;
+        ((RectTransform)row).anchoredPosition = new Vector2(0, y);
+        int score = PlayerPrefs.GetInt(scoreKey);
+        row.Find("Label").GetComponent<TMP_Text>().text =
+            $"{title}     •     {score}/{ChemQuestAssessmentGate.ItemCount}";
     }
 
     private void BuildAchievements(Transform overlay)
