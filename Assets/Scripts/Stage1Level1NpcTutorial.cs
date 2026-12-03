@@ -632,7 +632,8 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
         }
         if (!activeGuide) return;
         bool gameplayRunning = Time.timeScale > 0f &&
-            (EnergyManager.Instance == null || EnergyManager.Instance.HasEnergy);
+            (EnergyManager.Instance == null || EnergyManager.Instance.HasEnergy) &&
+            GameObject.Find("LevelFailedPanel") == null;
         if (guideRoot.activeSelf != gameplayRunning)
             guideRoot.SetActive(gameplayRunning);
         if (!gameplayRunning)
