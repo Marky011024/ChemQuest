@@ -21,7 +21,8 @@ public static class ChemQuestStudentProgress
     private static readonly string[] GlobalStringKeys={
         LastPlayedLevelKey,
         "EnergyLastUpdateUTC","ChemQuestCertificateIssuedUtc","ChemQuestCertificateId",
-        "CQ_PreTestFinishedUtc","CQ_PostTestFinishedUtc"
+        "CQ_PreTestFinishedUtc","CQ_PostTestFinishedUtc",
+        "CQ_PreAttemptLockedSnapshotV1","CQ_PostAttemptLockedSnapshotV1"
     };
     public static void RecordPlayedLevel(string scene)
     {

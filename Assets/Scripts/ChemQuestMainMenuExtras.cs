@@ -23,6 +23,7 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         "Catalyst Chronicles", "Ion Forge", "Orbital Overlap", "Electron Ocean", "Element Crucible"
     };
     private Transform achievementsPanel;
+    private Transform preTestResults, postTestResults;
 
     private void Start()
     {
@@ -124,6 +125,7 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         Bind(root,"SettingsButton",()=>Settings(true));
         BuildAchievements(overlay.transform);
         Bind(root, "AchievementsButton", ShowAchievements);
+        BuildTestResults(root);
         Bind(root,"ProfileOpenButton",()=>Profile(true));
         Bind(profileRoot.Find("ProfileCard"),"ProfileCloseButton",()=>Profile(false));
         Bind(profileRoot.Find("ProfileCard"),"ProfileLogoutButton",LogOut);
@@ -169,6 +171,26 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         // Old quick-nav layout is replaced by the manuscript-centered design.
         var legacy=overlay.transform.Find("ChemQuestQuickNavigation");
         if(legacy!=null)legacy.gameObject.SetActive(false);
+    }
+
+    private void BuildTestResults(Transform root)
+    {
+        const string pre = "PreTestResultsButton", post = "PostTestResultsButton";
+        if (root.Find(pre) == null)
+            AddButton(root, pre, "PRE-TEST RESULTS", new Vector2(475, 220), new Vector2(266, 54), MidNavy);
+        if (root.Find(post) == null)
+            AddButton(root, post, "POST-TEST RESULTS", new Vector2(475, 154), new Vector2(266, 54), MidNavy);
+        preTestResults = root.Find(pre);
+        postTestResults = root.Find(post);
+        Bind(root, pre, () => GetComponent<ChemQuestAssessmentGate>()?.OpenResults(false));
+        Bind(root, post, () => GetComponent<ChemQuestAssessmentGate>()?.OpenResults(true));
+        RefreshTestResults();
+    }
+
+    internal void RefreshTestResults()
+    {
+        if (preTestResults != null) preTestResults.gameObject.SetActive(ChemQuestAssessmentGate.PreCompleted);
+        if (postTestResults != null) postTestResults.gameObject.SetActive(ChemQuestAssessmentGate.PostCompleted);
     }
 
     private void BuildAchievements(Transform overlay)

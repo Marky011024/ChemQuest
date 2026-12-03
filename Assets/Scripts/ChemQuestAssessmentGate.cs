@@ -170,6 +170,8 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
     private TMP_Text titleLabel, progressLabel, questionLabel, hintLabel;
     private readonly TMP_Text[] choices=new TMP_Text[4];
     private bool finished;
+    private int reviewIndex;
+    private Button previousReview, nextReview;
 
     public static bool PreCompleted=>PlayerPrefs.GetInt(PreDone,0)==1;
     public static bool PostCompleted=>PlayerPrefs.GetInt(PostDone,0)==1;
@@ -245,15 +247,91 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
         PlayerPrefs.Save();
         Debug.Log("CHEMQUEST "+(post?"POST":"PRE")+"-TEST completed: "+
             PlayerPrefs.GetInt(ScoreKey,0)+"/"+ItemCount);
-        if(overlay!=null)Destroy(overlay);
-        if(post)
-        {
-            // Reopen to refresh the certificate, which now includes test scores.
-            SceneManager.LoadScene("ChemQuestCertificate");
-        }
+        GetComponent<ChemQuestMainMenuExtras>()?.RefreshTestResults();
+        CloseOverlay();
+        ShowResults(post, post ? (Action)(() => SceneManager.LoadScene("ChemQuestCertificate")) : null);
     }
 
-    private void CreatePanel()
+    internal void OpenResults(bool isPost)
+    {
+        if (overlay != null || !HasProfile() || !(isPost ? PostCompleted : PreCompleted)) return;
+        ShowResults(isPost, null);
+    }
+
+    private void ShowResults(bool isPost, Action onClose)
+    {
+        post = isPost;
+        reviewIndex = 0;
+        string snapshotKey = LockedKey(post);
+        string snapshot = PlayerPrefs.GetString(snapshotKey, "");
+        attemptSnapshot = Parse(snapshot);
+        bool knownQuestions = PlayerPrefs.HasKey(snapshotKey) &&
+            (snapshot.Length == 0 || attemptSnapshot != null);
+        var card = CreateCard();
+        titleLabel = Text(card, "ResultsTitle", post ? "POST-TEST RESULTS" : "PRE-TEST RESULTS",
+            36, new Color32(255,199,88,255), new Vector2(0,239), new Vector2(905,60));
+        int score = PlayerPrefs.GetInt(ScoreKey);
+        Text(card, "ResultsScore", $"SCORE  {score}/{ItemCount}  ({score * 100f / ItemCount:0}%)",
+            28, Color.white, new Vector2(0,175), new Vector2(905,50));
+        progressLabel = Text(card, "ResultsPosition", "", 21, Color.white,
+            new Vector2(0,112), new Vector2(905,42));
+        questionLabel = Text(card, "ResultsQuestion", "", 26, Color.white,
+            new Vector2(0,7), new Vector2(860,138));
+        hintLabel = Text(card, "SelectedAnswer", "", 24, new Color32(102,221,239,255),
+            new Vector2(0,-126), new Vector2(860,96));
+        previousReview = AddReviewButton(card, "PREVIOUS", -255, () =>
+        {
+            reviewIndex--;
+            DrawReview(knownQuestions);
+        });
+        nextReview = AddReviewButton(card, "NEXT", 255, () =>
+        {
+            reviewIndex++;
+            DrawReview(knownQuestions);
+        });
+        AddReviewButton(card, "CLOSE", 0, () =>
+        {
+            CloseOverlay();
+            onClose?.Invoke();
+        });
+        DrawReview(knownQuestions);
+    }
+
+    private void DrawReview(bool knownQuestions)
+    {
+        reviewIndex = Mathf.Clamp(reviewIndex, 0, ItemCount - 1);
+        int selected = PlayerPrefs.GetInt(AnswerPrefix + reviewIndex, -1);
+        var item = GetItem(reviewIndex);
+        progressLabel.text = $"QUESTION {reviewIndex + 1} / {ItemCount}";
+        questionLabel.text = knownQuestions ? item.prompt : "Question text unavailable for this saved attempt.";
+        hintLabel.text = selected < 0 || selected > 3 ? "Your answer: Not recorded" :
+            $"Your answer: {(char)('A' + selected)}" + (knownQuestions ? ". " + item.Choice(selected) : "");
+        previousReview.interactable = reviewIndex > 0;
+        nextReview.interactable = reviewIndex < ItemCount - 1;
+    }
+
+    private static Button AddReviewButton(Transform card, string label, float x, Action click)
+    {
+        var image = Image(card, label, new Color32(24,132,149,255),
+            new Vector2(x,-227), new Vector2(215,57));
+        var button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        Text(image.transform, "Label", label, 20, Color.white, Vector2.zero, new Vector2(200,50));
+        button.onClick.AddListener(() => click());
+        return button;
+    }
+
+    private void CloseOverlay()
+    {
+        if (overlay == null) return;
+        overlay.SetActive(false);
+        Destroy(overlay);
+        overlay = null;
+    }
+
+    private void OnDestroy() => CloseOverlay();
+
+    private Transform CreateCard()
     {
         overlay=new GameObject("ChemQuestAssessmentOverlay",
             typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),
@@ -277,20 +355,26 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
         var card=Image(backdrop.transform,"AssessmentCard",
             new Color32(23,48,77,255),Vector2.zero,new Vector2(990,590));
         card.raycastTarget=true;
-        titleLabel=Text(card.transform,"AssessmentTitle","",36,
+        return card.transform;
+    }
+
+    private void CreatePanel()
+    {
+        var card = CreateCard();
+        titleLabel=Text(card,"AssessmentTitle","",36,
             new Color32(255,199,88,255),new Vector2(0,239),new Vector2(905,60));
-        progressLabel=Text(card.transform,"AssessmentProgress","",20,
+        progressLabel=Text(card,"AssessmentProgress","",20,
             new Color32(102,221,239,255),new Vector2(0,174),new Vector2(905,45));
-        questionLabel=Text(card.transform,"AssessmentQuestion","",26,Color.white,
+        questionLabel=Text(card,"AssessmentQuestion","",26,Color.white,
             new Vector2(0,60),new Vector2(884,143));
-        hintLabel=Text(card.transform,"AssessmentDirections","",16,
+        hintLabel=Text(card,"AssessmentDirections","",16,
             new Color32(211,223,234,255),new Vector2(0,-224),new Vector2(895,49));
         for(int i=0;i<4;i++)
         {
             int choice=i;
             float x=i%2==0?-228:228;
             float y=i<2?-94:-171;
-            var button=Image(card.transform,"Choice"+i,
+            var button=Image(card,"Choice"+i,
                 i%2==0?new Color32(24,132,149,255):new Color32(64,93,133,255),
                 new Vector2(x,y),new Vector2(429,66));
             var b=button.gameObject.AddComponent<Button>();
