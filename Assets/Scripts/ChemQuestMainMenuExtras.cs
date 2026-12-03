@@ -187,7 +187,15 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         testResultsPanel = root.parent.Find("TestResultsPanel");
         if (testResultsPanel == null)
         {
-            testResultsPanel = CreateAwardPanel(root.parent, "TestResultsPanel", "TEST RESULTS");
+            var shade = Panel(root.parent, "TestResultsPanel", Vector2.zero, Vector2.zero, Navy);
+            shade.rectTransform.anchorMin = Vector2.zero;
+            shade.rectTransform.anchorMax = Vector2.one;
+            shade.raycastTarget = true;
+            testResultsPanel = shade.transform;
+            Label(testResultsPanel, "Heading", "TEST RESULTS", new Vector2(0, 263),
+                new Vector2(840, 65), 36, Gold);
+            AddButton(testResultsPanel, "BackButton", "BACK", new Vector2(0, -278),
+                new Vector2(200, 48), MidNavy);
             Panel(testResultsPanel, "ResultsCard", Vector2.zero, new Vector2(720, 300), MidNavy);
             AddButton(testResultsPanel, pre, "PRE-TEST", new Vector2(0, 58), new Vector2(632, 78), Teal);
             AddButton(testResultsPanel, post, "POST-TEST", new Vector2(0, -58), new Vector2(632, 78), Teal);
