@@ -26,8 +26,10 @@ public sealed class Stage5ReferenceTouchController : MonoBehaviour,
         level=stageLevel;
         var rect=GetComponent<RectTransform>();
         surface=rect;
-        rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
-        rect.offsetMin=Vector2.zero;rect.offsetMax=Vector2.zero;
+        rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);
+        rect.pivot=new Vector2(.5f,.5f);
+        rect.anchoredPosition=Vector2.zero;
+        rect.sizeDelta=new Vector2(1280,720);
         var img=GetComponent<Image>();
         if(img==null)img=gameObject.AddComponent<Image>();
         img.color=Color.clear;
@@ -117,7 +119,6 @@ public sealed class Stage5ReferenceTouchController : MonoBehaviour,
 
     private int ActionAt(Vector2 p)
     {
-        if(Contains(p,-640,270,-545,360))return 50; // menu
         if(level==1)
         {
             if(Contains(p,-535,-333,-175,-255))return 0; // heat

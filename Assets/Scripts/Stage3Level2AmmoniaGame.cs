@@ -187,30 +187,20 @@ public class Stage3Level2AmmoniaGame : MonoBehaviour
     }
 
     // The NH3 puzzle uses five nitrogen electrons and three hydrogen electrons.
-    // Each N-H bond accepts one N and one H; the lone pair accepts two N.
+    // Electron sources are checked when the player submits the molecule.
     public bool CanDragElectron() => CanPlay();
-
-    public void RegisterWrongDrop()
-    {
-        if(!CanPlay()) return;
-        WrongAttempt();
-    }
 
     public void TryPlaceElectron(int index, Stage3Level2ElectronDrag electron)
     {
         if(!CanPlay() || electron==null || electron.Accepted ||
            index<0 || index>3 || slots[index]>=2) return;
-        bool valid = index==3
-            ? electron.FromNitrogen && nElectrons[index]<2
-            : (electron.FromNitrogen ? nElectrons[index]==0 : hElectrons[index]==0);
-        if(!valid) return; // OnEndDrag handles the single wrong attempt.
         if(electron.FromNitrogen)nElectrons[index]++;
         else hElectrons[index]++;
         slots[index]++;
         electron.Accept();
         RefreshSlot(index);
         if(feedbackText!=null)
-            feedbackText.text="Correct! Each N-H pair shares one electron from N and one from H.";
+            feedbackText.text="Electron placed. Fill all slots, then press CHECK MOLECULE.";
     }
 
     private void RefreshSlot(int index)
@@ -219,8 +209,8 @@ public class Stage3Level2AmmoniaGame : MonoBehaviour
         if(index<slotTexts.Count && slotTexts[index]!=null)
             slotTexts[index].text=names[index]+"\n"+slots[index]+" / 2  •  DRAG HERE";
         if(index<electronPairVisuals.Count && electronPairVisuals[index]!=null)
-            electronPairVisuals[index].text=slots[index]==0?"○  ○":
-                slots[index]==1?"●  ○":"●  ●";
+            electronPairVisuals[index].text=(new string('N',nElectrons[index])+
+                new string('H',hElectrons[index])).PadRight(2,'○').Insert(1,"  ");
     }
 
     public void EnsureDragAndDropUI()
@@ -593,9 +583,15 @@ public class Stage3Level2AmmoniaGame : MonoBehaviour
     private void CheckAnswer()
     {
         if (!CanPlay()) return;
+        foreach(int count in slots)
+        {
+            if(count==2)continue;
+            if(feedbackText!=null)feedbackText.text="Fill all slots before checking the molecule.";
+            return;
+        }
         bool correct=true;
         for(int i=0;i<slots.Length;i++)
-            if(slots[i]!=2 || (i==3 ? nElectrons[i]!=2 : nElectrons[i]!=1 || hElectrons[i]!=1))correct=false;
+            if(i==3 ? nElectrons[i]!=2 : nElectrons[i]!=1 || hElectrons[i]!=1)correct=false;
         if(correct)
         {
             if(bowQuestionIndex<0)
@@ -708,7 +704,10 @@ public class Stage3Level2AmmoniaGame : MonoBehaviour
     {
         if(failed || completed || paused || bowQuestionIndex<0 || bowQuestionIndex>=2)return;
         int correct=approvedBow?.At(bowQuestionIndex)?.correct ?? (bowQuestionIndex==0?0:1);
-        if(option!=correct)
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = option!=correct;
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(3, 2, bowQuestionIndex, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             WrongAttempt();

@@ -39,6 +39,8 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
     private RectTransform zincRect;
     private RectTransform flaskRect;
     private RectTransform microscopicButtonRect;
+    private RectTransform dialogueBar;
+    private Vector3? microscopicButtonOriginalPosition;
     private RectTransform bondRect;
     private RectTransform hydrogenRect;
     private RectTransform hydrogen2Rect;
@@ -233,6 +235,7 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
         // button accessible. All labels use fixed top-left coordinates.
         var speech = Box(guideRoot.transform, "ProfAtomDialogueBar", Navy,
             new Vector2(.5f, 0), new Vector2(0, 89), new Vector2(1180, 164));
+        dialogueBar = speech;
         Box(speech, "GoldLine", Gold, new Vector2(.5f, 1), new Vector2(0, -3),
             new Vector2(1180, 6), false);
 
@@ -273,8 +276,6 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
         nextButton = MakeButton(speech, "Next", "NEXT", Teal,
             new Vector2(1, 1), new Vector2(-65, -46), new Vector2(118, 49), NextStep);
         nextLabel = nextButton.GetComponentInChildren<Text>();
-        // Real SubMicroscopicButton will be repositioned in the saved scene.
-        // Do not create a duplicate shortcut over the Professor Atom panel.
         guideRoot.SetActive(false);
     }
 
@@ -433,6 +434,7 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
         nextButton=next;
         nextLabel=next.GetComponentInChildren<Text>(true);
         if(nextLabel==null)return false;
+        dialogueBar = (RectTransform)speech;
         // Hook runtime callbacks even when the hierarchy was baked in Edit Mode.
         next.onClick.RemoveAllListeners();
         skip.onClick.RemoveAllListeners();
@@ -482,6 +484,7 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
 
     private void ShowStep()
     {
+        RestoreMicroscopicButton();
         animationClock = 0f;
         draggingHydrogen = null;
         hydrogenDropTarget = null;
@@ -582,6 +585,7 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
 
     private void FinishGuide()
     {
+        RestoreMicroscopicButton();
         draggingHydrogen = null;
         hydrogenDropTarget = null;
         activeGuide = false;
@@ -596,6 +600,7 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
     // tutorial graphics, including the replay button, on the victory screen.
     public void HideForLevelCompletion()
     {
+        RestoreMicroscopicButton();
         draggingHydrogen = null;
         hydrogenDropTarget = null;
         activeGuide = false;
@@ -615,6 +620,40 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
             (RectTransform)guideRoot.transform, screen, null, out var local);
         return local;
     }
+
+    private void KeepMicroscopicButtonAboveDialogue()
+    {
+        if (dialogueBar == null || microscopicButtonRect == null) return;
+
+        // The gameplay and tutorial canvases scale independently. Compare
+        // their edges in screen space before moving the actual button.
+        var buttonCanvas = microscopicButtonRect.GetComponentInParent<Canvas>();
+        Camera camera = buttonCanvas != null && buttonCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+            ? buttonCanvas.worldCamera : null;
+        float barTop = RectTransformUtility.WorldToScreenPoint(null,
+            dialogueBar.TransformPoint(dialogueBar.rect.max)).y;
+        float buttonBottom = RectTransformUtility.WorldToScreenPoint(camera,
+            microscopicButtonRect.TransformPoint(microscopicButtonRect.rect.min)).y;
+        if (buttonBottom >= barTop + 8f) return;
+
+        var pivot = RectTransformUtility.WorldToScreenPoint(camera, microscopicButtonRect.position);
+        pivot.y += barTop + 8f - buttonBottom;
+        if (RectTransformUtility.ScreenPointToWorldPointInRectangle(
+            microscopicButtonRect, pivot, camera, out var position))
+        {
+            microscopicButtonOriginalPosition ??= microscopicButtonRect.anchoredPosition3D;
+            microscopicButtonRect.position = position;
+        }
+    }
+
+    private void RestoreMicroscopicButton()
+    {
+        if (microscopicButtonRect != null && microscopicButtonOriginalPosition.HasValue)
+            microscopicButtonRect.anchoredPosition3D = microscopicButtonOriginalPosition.Value;
+        microscopicButtonOriginalPosition = null;
+    }
+
+    private void OnDisable() => RestoreMicroscopicButton();
 
     private void Update()
     {
@@ -649,6 +688,7 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
         {
             var panel = FindNamedRect("SubMicroscopicPanel");
             if (panel != null && panel.gameObject.activeInHierarchy) { step = 4; ShowStep(); }
+            else KeepMicroscopicButtonAboveDialogue();
         }
         if (step == 4 && bonds != null && bonds.BothBondsAreBroken)
         {

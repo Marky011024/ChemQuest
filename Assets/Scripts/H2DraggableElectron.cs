@@ -17,6 +17,8 @@ public class H2DraggableElectron : MonoBehaviour,
     private bool accepted = false;
     private bool dragStarted;
     public bool IsAccepted => accepted;
+    public bool IsHydrogenPuzzleElectron => gameObject.name.StartsWith("H2Electron", System.StringComparison.Ordinal);
+    public bool IsOxygenElectron => gameObject.name.StartsWith("WaterOxygenElectron", System.StringComparison.Ordinal);
     public bool CanDrag => !accepted && completeManager != null && completeManager.CanInteract() && Time.timeScale > 0f;
 
     private void Awake()
@@ -58,21 +60,18 @@ public class H2DraggableElectron : MonoBehaviour,
     public void OnEndDrag(PointerEventData eventData)
     {
         canvasGroup.blocksRaycasts = true;
-        bool countWrong = dragStarted && CanDrag;
         dragStarted = false;
-
         if (!accepted)
-        {
-            // Record a wrong attempt if the electron
-            // was not accepted by the bond zone.
-            if (countWrong)
-                completeManager.RegisterWrongAttempt();
-
-            // Return electron to its original position.
             rectTransform.anchoredPosition = startPosition;
+    }
 
-            Debug.Log("H2 electron drop failed.");
-        }
+    public void Restore()
+    {
+        accepted = false;
+        dragStarted = false;
+        rectTransform.anchoredPosition = startPosition;
+        canvasGroup.blocksRaycasts = true;
+        gameObject.SetActive(true);
     }
 
     public void MarkAccepted()

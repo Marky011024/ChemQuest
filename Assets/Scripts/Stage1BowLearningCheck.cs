@@ -259,7 +259,10 @@ public sealed class Stage1BowLearningCheck : MonoBehaviour
     {
         if(!activeCheck || overlay==null || !overlay.activeSelf)return;
         var q=Current;
-        if(choice!=q.correct)
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=q.correct;
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(1, stageLevel, questionIndex, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             mistakes++;

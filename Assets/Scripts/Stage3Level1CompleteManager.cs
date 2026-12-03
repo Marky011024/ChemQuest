@@ -30,6 +30,11 @@ public class Stage3Level1CompleteManager : MonoBehaviour
     private int score = 0;
     private int bowQuestionIndex = -1;
     private GameObject bowPanel;
+    private GameObject arrangementControls;
+    private TMP_Text arrangementStatus;
+    private H2BondDropZone hydrogenZone;
+    private H2OWaterBondManager[] waterZones;
+    private H2DraggableElectron[] electrons;
     private GameObject polishedCompletePanel;
     private TMP_Text bowQuestionText, bowHintText, polishedScoreText;
 
@@ -44,6 +49,9 @@ public class Stage3Level1CompleteManager : MonoBehaviour
         if (feedbackText != null)
             feedbackText.gameObject.SetActive(false);
 
+        hydrogenZone = FindFirstObjectByType<H2BondDropZone>();
+        waterZones = FindObjectsByType<H2OWaterBondManager>(FindObjectsSortMode.None);
+        electrons = FindObjectsByType<H2DraggableElectron>(FindObjectsSortMode.None);
         BuildLearningPanels();
         UpdateScoreDisplay();
     }
@@ -66,6 +74,7 @@ public class Stage3Level1CompleteManager : MonoBehaviour
         else
         {
             runFailed = true;
+            if (arrangementControls != null) arrangementControls.SetActive(false);
 
             if (energyManager != null)
                 energyManager.FailRun();
@@ -103,6 +112,34 @@ public class Stage3Level1CompleteManager : MonoBehaviour
         Debug.Log("H2O Puzzle Completed!");
 
         CheckLevelCompletion();
+    }
+
+    private void CheckArrangement()
+    {
+        if (!CanInteract() || bowQuestionIndex >= 0 || hydrogenZone == null || waterZones.Length != 2) return;
+        if (!hydrogenZone.IsFilled || !waterZones[0].IsFilled || !waterZones[1].IsFilled)
+        {
+            arrangementStatus.text = "Fill all three bond slots before checking.";
+            return;
+        }
+        if (!waterZones[0].IsCorrect || !waterZones[1].IsCorrect)
+        {
+            arrangementStatus.text = "Use RESET PAIRS to rearrange the electrons.";
+            RegisterWrongAttempt();
+            return;
+        }
+        arrangementControls.SetActive(false);
+        hydrogenZone.ConfirmPlacement();
+        foreach (var zone in waterZones) zone.ConfirmPlacement();
+    }
+
+    private void ResetArrangement()
+    {
+        if (!CanInteract() || bowQuestionIndex >= 0 || hydrogenZone == null) return;
+        hydrogenZone.ResetPlacement();
+        foreach (var zone in waterZones) zone.ResetPlacement();
+        foreach (var electron in electrons) electron.Restore();
+        arrangementStatus.text = "Place two electrons in each bond slot, then check.";
     }
 
     private void CheckLevelCompletion()
@@ -170,6 +207,19 @@ public class Stage3Level1CompleteManager : MonoBehaviour
         scaler.referenceResolution = new Vector2(1280, 720);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 1f;
+
+        arrangementControls = new GameObject("MoleculeCheckControls", typeof(RectTransform));
+        var controls = arrangementControls.GetComponent<RectTransform>();
+        controls.SetParent(canvasGo.transform, false);
+        controls.anchorMin = controls.anchorMax = new Vector2(.5f, 0);
+        controls.anchoredPosition = new Vector2(0, 42);
+        arrangementStatus = MakeText(controls,"ArrangementStatus",
+            "Place two electrons in each bond slot, then check.",18,
+            new Vector2(0,48),new Vector2(800,30),Color.white);
+        MakeButton(controls,"ResetPairs","RESET PAIRS",new Vector2(-133,0),
+            new Vector2(244,51),ResetArrangement);
+        MakeButton(controls,"CheckMolecule","CHECK MOLECULE",new Vector2(133,0),
+            new Vector2(244,51),CheckArrangement);
 
         bowPanel = Overlay(canvasGo.transform, "Stage3BowLearningCheck");
         var bowCard = MakeBox(bowPanel.transform, "BowCard", new Vector2(870,420),
@@ -287,7 +337,10 @@ public class Stage3Level1CompleteManager : MonoBehaviour
     private void AnswerBow(int answer)
     {
         if(runFailed || levelCompleted || bowQuestionIndex<0 || bowQuestionIndex>=2)return;
-        if(answer!=(approvedBow?.At(bowQuestionIndex)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = answer!=(approvedBow?.At(bowQuestionIndex)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(3, 1, bowQuestionIndex, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             RegisterWrongAttempt();

@@ -69,22 +69,6 @@ public class ChemQuestCertificate : MonoBehaviour
     }
     internal static int SavedScore(int stage,int level)=>Mathf.Clamp(
         PlayerPrefs.GetInt("Stage"+stage+"Level"+level+"Score",0),0,100);
-    private static int Total()
-    {
-        int sum=0;
-        for(int s=1;s<=5;s++)for(int l=1;l<=3;l++)sum+=SavedScore(s,l);
-        return sum;
-    }
-    private static string StageStars(int stage)
-    {
-        int sum=0;
-        for(int l=1;l<=3;l++)sum+=SavedScore(stage,l);
-        // Scores alone cannot prove that no earlier failed run occurred.
-        // Therefore show performance bands, not invented attempt-history awards.
-        if(sum==300)return "3-star score band";
-        if(sum>=225)return "2-star score band";
-        return "Completion recorded";
-    }
     private void Start()
     {
         (certificateStage, stageTitle) = pendingStage;
@@ -284,8 +268,7 @@ public class ChemQuestCertificate : MonoBehaviour
         // A locked certificate is not a fake award. Hide the victory footer at runtime.
     }
 
-    // Two-column 15-level table fits a landscape Unity Game View without
-    // inventing old retry data. All rows are editable TextMeshPro elements.
+    // The mastery certificate uses module rows. Stage certificates retain their level details.
     public void EnsurePerformanceTable()
     {
         var cert=Find("CertificatePage");
@@ -299,7 +282,6 @@ public class ChemQuestCertificate : MonoBehaviour
         {
             if (Application.isPlaying)
             {
-                if (certificateStage == 0) return;
                 previous.gameObject.SetActive(false);
                 previous.name = "UnusedOverallPerformanceTable";
                 Destroy(previous.gameObject);
@@ -313,55 +295,119 @@ public class ChemQuestCertificate : MonoBehaviour
         var navy=new Color32(8,40,66,255);
         var ink=new Color32(20,52,71,255);
         var aqua=new Color32(18,113,136,255);
-        var cream=certificateStage == 0 ? new Color32(243,249,246,255) : new Color32(255,250,237,255);
+        var cream=new Color32(255,250,237,255);
         var table=new GameObject("CertificatePerformanceTable",typeof(RectTransform));
         table.transform.SetParent(cert,false);
         var rt=table.GetComponent<RectTransform>();
         rt.anchoredPosition=new Vector2(0,-128);
         rt.sizeDelta=new Vector2(1010,161);
-        string[] headings={"LEVEL","SCORE","RETRIES","RESULT"};
-        for(int side=0;side<(certificateStage == 0 ? 2 : 1);side++)
+        if (certificateStage == 0)
         {
-            float origin=certificateStage != 0 ? 0f : side==0?-251f:251f;
-            bool stageAward = certificateStage != 0;
-            float width = stageAward ? 930f : 491f;
-            var panel=Image(table.transform,"TablePanel"+side,
-                new Vector2(origin,0),new Vector2(width,161),cream);
-            panel.raycastTarget=false;
-            var head=Image(panel.transform,"Header",new Vector2(0,68),
-                new Vector2(width-5,24),navy);
-            head.raycastTarget=false;
-            float[] x=stageAward ? new[]{-344f,-114f,114f,344f} : new[]{-180f,-56f,40f,157f};
-            float[] w=stageAward ? new[]{225f,225f,225f,225f} : new[]{116f,100f,91f,141f};
-            for(int j=0;j<4;j++)
-                Txt(head.transform,"Heading"+j,headings[j],17,
-                    new Vector2(x[j],0),new Vector2(w[j],23),Color.white);
-            for(int row=0;row<(certificateStage == 0 ? 8 : 3);row++)
-            {
-                int index=side*8+row;
-                if(index>=15)break;
-                int stage=certificateStage == 0 ? index/3+1 : certificateStage,level=index%3+1;
-                string id="S"+stage+"L"+level;
-                float y=certificateStage == 0 ? 43-row*16.3f : 34-row*39f;
-                float rowHeight=certificateStage == 0 ? 16f : 36f;
-                if(row%2==1)
-                {
-                    var stripe=Image(panel.transform,"RowStripe"+row,
-                        new Vector2(0,y),new Vector2(width-4,rowHeight),stageAward ? new Color32(248,239,215,255) : new Color32(225,240,239,255));
-                    stripe.raycastTarget=false;
-                }
-                Txt(panel.transform,id+"Level",certificateStage == 0 ? id : "Level "+level,17,new Vector2(x[0],y),
-                    new Vector2(w[0],rowHeight),ink);
-                Txt(panel.transform,id+"Score","--",17,new Vector2(x[1],y),
-                    new Vector2(w[1],rowHeight),aqua);
-                Txt(panel.transform,id+"Retries","--",17,new Vector2(x[2],y),
-                    new Vector2(w[2],rowHeight),ink);
-                Txt(panel.transform,id+"Result","--",16,new Vector2(x[3],y),
-                    new Vector2(w[3],rowHeight),ink);
-            }
+            BuildModuleTranscript(table.transform, navy, ink, cream);
+            return;
+        }
+        string[] headings={"LEVEL","POST-LAB QUIZ SCORE","ATTEMPTS / RETRIES","RESULT"};
+        string[] fields={"Level","Score","Retries","Result"};
+        const float width = 930f;
+        var panel = Image(table.transform, "TablePanel0", Vector2.zero,
+            new Vector2(width, 161), cream);
+        panel.raycastTarget = false;
+        var header = Image(panel.transform, "Header", new Vector2(0, 68),
+            new Vector2(width - 5, 24), navy);
+        header.raycastTarget = false;
+        float[] columns = {-344f, -114f, 114f, 344f};
+        for (int i = 0; i < headings.Length; i++)
+            Txt(header.transform, "Heading" + i, headings[i], 17,
+                new Vector2(columns[i], 0), new Vector2(225, 23), Color.white);
+
+        for (int level = 1; level <= 3; level++)
+        {
+            float y = 34 - (level - 1) * 39;
+            if (level == 2)
+                Image(panel.transform, "RowStripe" + level, new Vector2(0, y),
+                    new Vector2(width - 4, 36), new Color32(248, 239, 215, 255)).raycastTarget = false;
+            string id = "S" + certificateStage + "L" + level;
+            Txt(panel.transform, id + "Level", "Level " + level, 17,
+                new Vector2(columns[0], y), new Vector2(225, 36), ink);
+            for (int i = 1; i < headings.Length; i++)
+                Txt(panel.transform, id + fields[i], "--", 17,
+                    new Vector2(columns[i], y), new Vector2(225, 36), i == 1 ? aqua : ink);
         }
         table.transform.SetAsLastSibling();
     }
+    private void BuildModuleTranscript(Transform table, Color navy, Color ink, Color paper)
+    {
+        var panel = Image(table, "TablePanel0", Vector2.zero, new Vector2(980, 158), paper);
+        panel.raycastTarget = false;
+        var header = Image(panel.transform, "Header", new Vector2(0, 65),
+            new Vector2(980, 26), navy);
+        header.raycastTarget = false;
+
+        string[] labels = {"MODULE", "LAB STATUS", "QUIZ SCORE", "ATTEMPTS / RETRIES",
+            "HINT USED", "ENERGY LOST", "RESULT"};
+        float[] widths = {94f, 130f, 128f, 193f, 119f, 140f, 176f};
+        float left = -490f;
+        for (int column = 0; column < labels.Length; column++)
+        {
+            float width = widths[column];
+            float x = left + width / 2;
+            Txt(header.transform, "Heading" + column, labels[column], 15,
+                new Vector2(x, 0), new Vector2(width, 26), Color.white);
+            left += width;
+            for (int stage = 1; stage <= 5; stage++)
+            {
+                float y = 40 - (stage - 1) * 24;
+                if (column == 0 && stage % 2 == 0)
+                    Image(panel.transform, "RowStripe" + stage, new Vector2(0, y),
+                        new Vector2(980, 24), new Color32(248, 239, 215, 255)).raycastTarget = false;
+                string value = column == 0 ? stage.ToString() : "--";
+                Txt(panel.transform, $"Module{stage}Column{column}", value, 16,
+                    new Vector2(x, y), new Vector2(width, 24), ink);
+            }
+        }
+        table.SetAsLastSibling();
+    }
+
+    private void PopulateModuleTranscript()
+    {
+        const int questionsPerModule = 3 * ChemQuestQuizRecord.QuestionsPerLevel;
+        int overallPoints = 0;
+        bool allScoresRecorded = true;
+        for (int stage = 1; stage <= 5; stage++)
+        {
+            int points = 0, answered = 0, attempts = 0, retries = 0, energy = 0;
+            bool hint = false;
+            for (int level = 1; level <= 3; level++)
+            for (int question = 0; question < ChemQuestQuizRecord.QuestionsPerLevel; question++)
+            {
+                if (ChemQuestQuizRecord.Read(stage, level, question, out int score,
+                    out int questionAttempts, out bool usedHint, out int energyLost))
+                {
+                    answered++;
+                    points += score;
+                }
+                attempts += questionAttempts;
+                retries += Mathf.Max(0, questionAttempts - 1);
+                hint |= usedHint;
+                energy += energyLost;
+            }
+            bool hasModuleScore = answered == questionsPerModule;
+            bool completed = ChemQuestStudentProgress.IsStageComplete(stage);
+            allScoresRecorded &= hasModuleScore;
+            overallPoints += points;
+            Set($"Module{stage}Column1", completed ? "Completed" : "Incomplete");
+            Set($"Module{stage}Column2", hasModuleScore ? (points / (float)questionsPerModule).ToString("0.0") + "%" : "--");
+            Set($"Module{stage}Column3", attempts > 0 ? $"{attempts} / {retries}" : "--");
+            Set($"Module{stage}Column4", hint ? "Yes" : hasModuleScore ? "No" : "--");
+            Set($"Module{stage}Column5", hasModuleScore || energy > 0 ? energy.ToString() : "--");
+            Set($"Module{stage}Column6", hasModuleScore ? "Quiz complete" :
+                completed ? "Stage complete" : "In progress");
+        }
+        Set("Score", allScoresRecorded
+            ? (overallPoints / (5f * questionsPerModule)).ToString("0.0") + "%\nACCURACY"
+            : "5 / 5\nMODULES");
+    }
+
     private void SetPerformanceTableVisible(bool visible)
     {
         var t=Find("CertificatePerformanceTable");
@@ -377,27 +423,39 @@ public class ChemQuestCertificate : MonoBehaviour
             PlayerPrefs.HasKey(prefix + "RetryCount");
     }
 
-    private void PopulatePerformanceTable()
+    private void PopulateStageQuizTable()
     {
         var table = Find("CertificatePerformanceTable");
         if (table == null) return;
 
-        int firstStage = certificateStage == 0 ? 1 : certificateStage;
-        int lastStage = certificateStage == 0 ? 5 : certificateStage;
-        for (int s = firstStage; s <= lastStage; s++)
+        int stagePoints = 0;
+        bool stageQuizComplete = true;
+        for (int level = 1; level <= 3; level++)
         {
-            for(int l=1;l<=3;l++)
+            int points = 0, attempts = 0, retries = 0, answered = 0;
+            for (int question = 0; question < ChemQuestQuizRecord.QuestionsPerLevel; question++)
             {
-                string id="S"+s+"L"+l;
-                int score=SavedScore(s,l);
-                bool known = TryGetRetries(s, l, out int retries);
-                SetTableText(table, id+"Score",score+"/100");
-                SetTableText(table, id+"Retries",known?retries.ToString():"--");
-                SetTableText(table, id+"Result",!known?
-                    (score==100?"Perfect":score==75?"After hint":"Completed"):
-                    (retries>0?"Retried":score==75?"After hint":"No retry"));
+                if (ChemQuestQuizRecord.Read(certificateStage, level, question,
+                    out int score, out int questionAttempts, out _, out _))
+                {
+                    answered++;
+                    points += score;
+                }
+                attempts += questionAttempts;
+                retries += Mathf.Max(0, questionAttempts - 1);
             }
+            bool complete = answered == ChemQuestQuizRecord.QuestionsPerLevel;
+            stageQuizComplete &= complete;
+            stagePoints += points;
+            string id = $"S{certificateStage}L{level}";
+            SetTableText(table, id + "Score", complete
+                ? (points / (float)ChemQuestQuizRecord.QuestionsPerLevel).ToString("0.0") + "%" : "--");
+            SetTableText(table, id + "Retries", attempts > 0 ? $"{attempts} / {retries}" : "--");
+            SetTableText(table, id + "Result", complete ? "Quiz complete" : attempts > 0 ? "Quiz incomplete" : "--");
         }
+        Set("Score", stageQuizComplete
+            ? (stagePoints / (3f * ChemQuestQuizRecord.QuestionsPerLevel)).ToString("0.0") + "%\nQUIZ SCORE"
+            : "STAGE\nCOMPLETE");
     }
     private static void SetTableText(Transform table, string name, string value)
     {
@@ -699,13 +757,10 @@ public class ChemQuestCertificate : MonoBehaviour
             Set("Identity", PlayerPrefs.GetString("StudentSchool") + "  •  " +
                 PlayerPrefs.GetString("StudentSection"));
             Set("Achievement", stageTitle);
-            int total = SavedScore(certificateStage, 1) + SavedScore(certificateStage, 2) +
-                SavedScore(certificateStage, 3);
-            Set("Score", total + "/300\nSTAGE SCORE");
-            Set("Stages", "3-LEVEL TRANSCRIPT");
-            Set("CertificateMetadata", "-- = RETRIES NOT RECORDED");
+            Set("Stages", "3-LEVEL QUIZ TRANSCRIPT");
+            Set("CertificateMetadata", "-- = QUIZ DATA NOT RECORDED");
             SetPerformanceTableVisible(true);
-            PopulatePerformanceTable();
+            PopulateStageQuizTable();
             return;
         }
 
@@ -739,35 +794,15 @@ public class ChemQuestCertificate : MonoBehaviour
         Set("RecipientName",PlayerPrefs.GetString("StudentName","STUDENT"));
         Set("Identity",PlayerPrefs.GetString("StudentSchool","")+
             "  •  "+PlayerPrefs.GetString("StudentSection",""));
-        Set("Score",(Total()*100f/1500f).ToString("0.0")+"%\nACCURACY");
-        var stages=new StringBuilder();
-        for(int s=1;s<=5;s++)
-        {
-            if(s>1)stages.Append("     ");
-            stages.Append("S").Append(s).Append(": ").Append(StageStars(s));
-        }
         int pre=PlayerPrefs.GetInt(ChemQuestAssessmentGate.PreScore,0);
         int post=PlayerPrefs.GetInt(ChemQuestAssessmentGate.PostScore,0);
         Set("Stages","PRE-TEST  "+pre+"/15 ("+(pre*100f/15f).ToString("0")+"%)"+
-            "     |     POST-TEST  "+post+"/15 ("+(post*100f/15f).ToString("0")+"%)"+
-            "     |     15-LEVEL TRANSCRIPT");
-        var transcript=new StringBuilder();
-        for(int s=1;s<=5;s++)
-        {
-            transcript.Append(new[]{"","CATALYST CHRONICLES","ION FORGE","ORBITAL OVERLAP","ELECTRON OCEAN","ELEMENT CRUCIBLE"}[s]).Append("    |    ");
-            for(int l=1;l<=3;l++)
-            {
-                transcript.Append("L").Append(l).Append(" ").Append(SavedScore(s,l)).Append("/100");
-                if(l<3)transcript.Append("   |   ");
-            }
-            if(s<5)transcript.Append("\n");
-        }
-        Set("Transcript",transcript.ToString());
+            "     |     POST-TEST  "+post+"/15 ("+(post*100f/15f).ToString("0")+"%)");
         SetPerformanceTableVisible(true);
-        PopulatePerformanceTable();
+        PopulateModuleTranscript();
         Set("CertificateMetadata","ISSUED: "+PlayerPrefs.GetString(IssuedAtKey)+
             "    |    ID: "+PlayerPrefs.GetString(CodeKey)+
-            "    |    -- = RETRIES NOT RECORDED");
+            "    |    -- = QUIZ DATA NOT RECORDED");
     }
     private IEnumerator Export(bool pdf)
     {

@@ -433,6 +433,7 @@ public class Stage3Level3Game : MonoBehaviour
         var order=new List<string>{"Background","Stage3ReferenceWorkbench",
             "BottomActionFooter","OxygenPuzzle","CarbonDioxidePuzzle",
             "StageTitle","LevelTitle","FeedbackText","ResetButton","CheckButton",
+            "Stage3EnergyPanel","Stage3ScorePanel",
             "EnergyHeading","EnergyCount","ScoreText"};
         for(int i=1;i<=5;i++)order.Add("Energy"+i);
         order.Add("Level3PauseButton");
@@ -729,15 +730,15 @@ public class Stage3Level3Game : MonoBehaviour
         if(scoreText!=null)scoreText.text="SCORE\n000000";
     }
 
-    public void PairPlaced(Stage3Level3PairDropZone zone)
+    public void PairPlaced(Stage3Level3PairDropZone zone, bool isBondPair)
     {
         if(!CanInteract || !zones[phase].Contains(zone))return;
         placed[phase]++;
         var t=zone.GetComponentInChildren<TMP_Text>(true);
         if(t!=null)t.text="••";
         var image=zone.GetComponent<Image>();
-        if(image!=null)image.color=new Color32(28,141,117,255);
-        if(feedback!=null)feedback.text="Correct pair! "+placed[phase]+"/"+zones[phase].Count+" positions filled.";
+        if(image!=null)image.color=isBondPair ? new Color32(42, 205, 249, 255) : Gold;
+        if(feedback!=null)feedback.text="Pair placed. "+placed[phase]+"/"+zones[phase].Count+" positions filled.";
     }
 
     public void WrongPlacement()
@@ -765,6 +766,12 @@ public class Stage3Level3Game : MonoBehaviour
         if(!CanInteract)return;
         if(placed[phase]!=zones[phase].Count)
         {
+            if(feedback!=null)feedback.text="Fill all positions before checking the molecule.";
+            return;
+        }
+        foreach(var zone in zones[phase])
+        {
+            if(zone.IsCorrect)continue;
             WrongPlacement();
             return;
         }
@@ -868,7 +875,10 @@ public class Stage3Level3Game : MonoBehaviour
     {
         if(completed || failed || bowQuestionIndex<0 || bowQuestionIndex>=2
             || EnergyManager.Instance==null || !EnergyManager.Instance.HasEnergy)return;
-        if(choice!=(approvedBow?.At(bowQuestionIndex)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=(approvedBow?.At(bowQuestionIndex)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(3, 3, bowQuestionIndex, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             WrongPlacement(); // same 100/75 and two-strike energy policy

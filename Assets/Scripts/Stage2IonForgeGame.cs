@@ -653,9 +653,9 @@ public class Stage2IonForgeGame : MonoBehaviour
                 if(second!=null)second.gameObject.SetActive(true);
                 var r=acceptor.GetComponent<RectTransform>();
                 if(r!=null)r.anchoredPosition=new Vector2(205,57);
-                if(a!=null)a.SetShells(2,8,7+(accepted>0?1:0));
+                if(a!=null)a.SetShells(2,8,7+PlacedElectronAt(0));
                 var b=Find(second,"BohrShell")?.GetComponent<Stage2BohrAtomView>();
-                if(b!=null)b.SetShells(2,8,7+(accepted>1?1:0));
+                if(b!=null)b.SetShells(2,8,7+PlacedElectronAt(1));
                 var sym=Find(acceptor,"Symbol")?.GetComponent<TMP_Text>();
                 if(sym!=null)sym.text="Cl\\n17";
             }
@@ -755,9 +755,10 @@ public class Stage2IonForgeGame : MonoBehaviour
     {
         if(Level==3)return true;
         if(variant<0 || accepted>=Needed)return false;
-        // MgCl2 requires one electron per chlorine shell, in order.
-        return slot==accepted;
+        return slot >= 0 && slot < Needed;
     }
+
+    private int PlacedElectronAt(int slot) => zones.Exists(z => z.RequiredKind == 0 && z.SlotIndex == slot && z.IsOccupied) ? 1 : 0;
 
     public string GetAcceptedLabel(int kind) => kind==0?"e-":kind==1?"Na+":"Cl-";
     public void AcceptedDrop(int kind)
@@ -777,7 +778,7 @@ public class Stage2IonForgeGame : MonoBehaviour
         if(feedback!=null)feedback.text=Level==1?
             "Cl outer shell: "+(7+accepted)+"/8. Reach 8 electrons, then press FORM BOND.":
             Level==2?(variant==1?
-                "Each Cl outer shell: "+(7+(accepted>0?1:0))+"/8 and "+(7+(accepted>1?1:0))+"/8":
+                "Each Cl outer shell: "+(7+PlacedElectronAt(0))+"/8 and "+(7+PlacedElectronAt(1))+"/8":
                 "O outer shell: "+(6+accepted)+"/8"):
             "IONS PLACED: "+accepted+" / 12. Press FORM BOND to check your lattice.";
     }
@@ -824,7 +825,11 @@ public class Stage2IonForgeGame : MonoBehaviour
             }
         }
         if(Level<3 && variant<0){if(feedback!=null)feedback.text="Choose Na/K or MgO/MgCl2 first.";return;}
-        if(accepted<Needed){WrongAttempt();return;}
+        if(accepted<Needed)
+        {
+            if(feedback!=null)feedback.text="Place all donor electrons before pressing FORM BOND.";
+            return;
+        }
         if(Level<3)
         {
             finishedVariants[variant]=true;
@@ -961,7 +966,10 @@ public class Stage2IonForgeGame : MonoBehaviour
     {
         if(!CanInteract || bowCheckIndex<0 || bowCheckIndex>=2)return;
         int correct=approvedBow?.At(bowCheckIndex)?.correct ?? (((Level==2 || Level==3) && bowCheckIndex==1)?1:0);
-        if(chosen!=correct)
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = chosen!=correct;
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(2, Level, bowCheckIndex, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             WrongAttempt(); // Reuse the original two-strike and energy policy.

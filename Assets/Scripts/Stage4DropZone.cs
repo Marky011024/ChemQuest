@@ -25,14 +25,14 @@ public class Stage4DropZone : MonoBehaviour, IDropHandler
         if(occupied || Game==null || !Game.CanInteract)return;
         var token=e.pointerDrag==null?null:e.pointerDrag.GetComponent<Stage4Draggable>();
         if(token==null || token.Placed || token.Game!=Game)return;
-        // Level 1 accepts any draggable piece; CHECK judges the full arrangement.
-        if(!Game.IsLevel1 && token.Kind!=Kind)return;
+        // CHECK validates the full arrangement in Levels 1 and 2.
+        if(!Game.IsLevel1 && !Game.IsLevel2 && token.Kind!=Kind)return;
         occupied=true;
         placedKind=token.Kind;
         string display=token.GetComponentInChildren<TMP_Text>(true)?.text;
         token.Accept();
         var label=GetComponentInChildren<TMP_Text>(true);
-        if(label!=null)label.text=Game.IsLevel1
+        if(label!=null)label.text=(Game.IsLevel1 || Game.IsLevel2)
             ? (string.IsNullOrEmpty(display) ? Game.GetPlacedSymbol(placedKind) : display)
             : Game.GetPlacedSymbol(Kind);
         var image=GetComponent<Image>();

@@ -20,6 +20,7 @@ public static class ChemQuestHintPopup
         var obj=new GameObject("ChemQuestConceptHintPopup",typeof(RectTransform),
             typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         current=obj;
+        ChemQuestQuizRecord.RecordHint();
         var canvas=obj.GetComponent<Canvas>();
         canvas.renderMode=RenderMode.ScreenSpaceOverlay;
         canvas.overrideSorting=true;

@@ -53,7 +53,6 @@ public class Stage3Level2ElectronDrag : MonoBehaviour, IBeginDragHandler, IDragH
         if (!Accepted)
         {
             rect.anchoredPosition = initialPosition;
-            if (Game != null && Game.CanDragElectron()) Game.RegisterWrongDrop();
         }
     }
 

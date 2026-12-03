@@ -16,6 +16,13 @@ public class H2BondDropZone : MonoBehaviour, IDropHandler
 
     private int electronsAccepted = 0;
     private bool puzzleCompleted = false;
+    public bool IsFilled => electronsAccepted == 2;
+
+    public void ResetPlacement()
+    {
+        electronsAccepted = 0;
+        if (sharedElectronPair != null) sharedElectronPair.gameObject.SetActive(false);
+    }
 
     private void Start()
     {
@@ -40,12 +47,7 @@ public class H2BondDropZone : MonoBehaviour, IDropHandler
         H2DraggableElectron electron =
             droppedObject.GetComponent<H2DraggableElectron>();
 
-        // INVALID OBJECT DROPPED
-        if (electron == null || !electron.enabled || !electron.CanDrag)
-        {
-            RegisterWrongDrop();
-            return;
-        }
+        if (electron == null || !electron.enabled || !electron.CanDrag || !electron.IsHydrogenPuzzleElectron) return;
 
         // CORRECT ELECTRON ACCEPTED
         electronsAccepted++;
@@ -57,20 +59,14 @@ public class H2BondDropZone : MonoBehaviour, IDropHandler
             "Electron accepted: " + electronsAccepted + "/2"
         );
 
-        if (electronsAccepted == 2)
+        if (sharedElectronPair != null)
         {
-            CompleteHydrogenPuzzle();
+            sharedElectronPair.text = electronsAccepted == 1 ? "●  ○" : "●  ●";
+            sharedElectronPair.gameObject.SetActive(true);
         }
     }
 
-    private void RegisterWrongDrop()
-    {
-        // Wrong attempts are handled by H2DraggableElectron.
-        // Avoid counting the same drop twice.
-        Debug.Log("Invalid object dropped on H2 bond zone!");
-    }
-
-    private void CompleteHydrogenPuzzle()
+    public void ConfirmPlacement()
     {
         if (puzzleCompleted)
             return;

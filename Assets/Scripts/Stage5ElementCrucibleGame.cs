@@ -927,6 +927,97 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
         if(exactReference!=null)exactReference.PhaseChanged(s);
         Info("Selected state: "+stateName+". Place sample and click TEST PROBE.");
     }
+    private GameObject classificationPopup;
+    private TMP_Text classificationPrompt;
+    private readonly Stage4DriftSlot[] classificationSlots = new Stage4DriftSlot[3];
+
+    private bool ConductivityNotebookComplete()
+    {
+        for(int i=0;i<3;i++)
+            if(!probed[i,0] || !probed[i,1] || (i==1 && !probed[i,2]))
+                return false;
+        return true;
+    }
+
+    private void OpenClassificationPopup()
+    {
+        if(classificationPopup==null)
+        {
+            var shade=Image(root,"Stage5ClassificationPopup",Vector2.zero,
+                new Vector2(1280,720),new Color32(5,13,29,235));
+            shade.rectTransform.anchorMin=Vector2.zero;
+            shade.rectTransform.anchorMax=Vector2.one;
+            shade.rectTransform.offsetMin=shade.rectTransform.offsetMax=Vector2.zero;
+            classificationPopup=shade.gameObject;
+            var card=Image(shade.transform,"AssignmentCard",Vector2.zero,new Vector2(1130,480),Panel);
+            Txt(card.transform,"Heading","CLASSIFY THE SAMPLES",32,new Vector2(0,185),
+                new Vector2(1080,45),Gold);
+            classificationPrompt=Txt(card.transform,"Prompt","",18,new Vector2(0,131),
+                new Vector2(1050,38),Color.white);
+            string[] categories={"IONIC COMPOUND","COVALENT MOLECULE","METALLIC ELEMENT"};
+            string[] materials={"A · Paraffin wax","B · Sodium chloride","C · Copper"};
+            string[] correctSamples={"B","A","C"};
+            var tray=new GameObject("ClassificationTray",typeof(RectTransform));
+            var trayRect=tray.GetComponent<RectTransform>();
+            trayRect.SetParent(card.transform,false);
+            for(int i=0;i<3;i++)
+            {
+                float x=-350+i*350;
+                var tile=Image(trayRect,"Sample"+i,new Vector2(x,65),new Vector2(278,54),Teal);
+                var sprite=Resources.Load<Sprite>("ChemQuestStage5Modular/Sample"+(char)('A'+i));
+                if(sprite!=null)
+                {
+                    tile.sprite=sprite;
+                    tile.color=Color.white;
+                    tile.preserveAspect=true;
+                }
+                else Txt(tile.transform,"Label",materials[i],20,Vector2.zero,new Vector2(270,48),Color.white);
+                tile.gameObject.AddComponent<Stage4DriftTile>().Configure(
+                    ((char)('A'+i)).ToString(),trayRect,card.transform,root.GetComponent<Canvas>());
+
+                Txt(card.transform,"Category"+i,categories[i],20,new Vector2(x,-7),
+                    new Vector2(320,38),Gold);
+                var target=Image(card.transform,"CategorySlot"+i,new Vector2(x,-68),
+                    new Vector2(310,66),Navy);
+                Txt(target.transform,"DropLabel","DROP SAMPLE HERE",16,Vector2.zero,
+                    new Vector2(285,45),Cyan);
+                classificationSlots[i]=target.gameObject.AddComponent<Stage4DriftSlot>();
+                classificationSlots[i].CorrectAnswerId=correctSamples[i];
+            }
+            Btn(card.transform,"Notebook","VIEW NOTEBOOK",new Vector2(-158,-181),
+                new Vector2(275,54),Navy).onClick.AddListener(()=>classificationPopup.SetActive(false));
+            Btn(card.transform,"Check","CHECK CLASSIFICATION",new Vector2(158,-181),
+                new Vector2(285,54),Teal).onClick.AddListener(CheckClassification);
+        }
+        classificationPrompt.text="Drag each sample into a category, then check your assignment.";
+        classificationPopup.SetActive(true);
+        classificationPopup.transform.SetAsLastSibling();
+    }
+
+    private void CheckClassification()
+    {
+        if(!CanInteract || !ConductivityNotebookComplete())return;
+        foreach(var slot in classificationSlots)
+        {
+            if(slot.IsFilled)continue;
+            classificationPrompt.text="Assign all three samples before checking.";
+            return;
+        }
+        if(!classificationSlots[0].IsCorrect || !classificationSlots[1].IsCorrect ||
+            !classificationSlots[2].IsCorrect)
+        {
+            classificationPrompt.text="Review your notebook and try a different assignment.";
+            WrongAttempt("Use the thermal, mechanical, and conductivity evidence together.");
+            if(failed)classificationPopup.SetActive(false);
+            return;
+        }
+        for(int bin=0;bin<3;bin++)
+            DropSample(classificationSlots[bin].Occupant.AnswerId[0]-'A',bin);
+        classificationPopup.SetActive(false);
+        level3BowStep=0;
+        ShowLevel3BowQuestion();
+    }
+
     private void Probe()
     {
         if(!CanInteract||Level!=3)return;
@@ -936,6 +1027,7 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
             Info("Aqueous metal is not modeled as a dissolved metal sample. Try solid or molten.");
             return;
         }
+        bool wasComplete=ConductivityNotebookComplete();
         probed[selected,stateIndex]=true;
         bool conducts=selected==1?stateIndex!=0:selected==2;
         if(visualLab!=null)visualLab.ProbeTest(conducts);
@@ -945,6 +1037,7 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
         ReactionEffect(conducts?"CONDUCTIVITY DETECTED":"NO CONDUCTIVITY");
         Info("Recorded "+stateName+" conductivity for sample "+samples[selected]+".");
         UpdateEvidence();
+        if(!wasComplete && ConductivityNotebookComplete())OpenClassificationPopup();
     }
     private void Submit()
     {
@@ -965,23 +1058,12 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
             }
             return;
         }
-        for(int i=0;i<3;i++)
+        if(!ConductivityNotebookComplete())
         {
-            if(!probed[i,0] || !probed[i,1] || (i==1&&!probed[i,2]))
-            {
-                Info("Test each sample in solid and molten states, plus aqueous solution for the ionic sample.");
-                return;
-            }
+            Info("Test each sample in solid and molten states, plus aqueous solution for the ionic sample.");
+            return;
         }
-        // A = molecular, B = ionic, C = metallic in this simplified example set.
-        for(int i=0;i<3;i++)
-        {
-            int correct=i==0?1:i==1?0:2;
-            if(selectedBin[i]!=correct)
-            {WrongAttempt("Use the thermal, mechanical, and conductivity evidence together.");return;}
-        }
-        level3BowStep=0;
-        ShowLevel3BowQuestion();
+        OpenClassificationPopup();
     }
     // A separate BOW learning check is shown after all three thermal tests.
     // These materials are fictional teaching samples; thermal results alone
@@ -1066,7 +1148,10 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
     {
         if(Level!=1 || !CanInteract || level1BowPanel==null ||
             !level1BowPanel.activeSelf || level1BowStep<0 || level1BowStep>=2)return;
-        if(choice!=(approvedBow?.At(level1BowStep)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=(approvedBow?.At(level1BowStep)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(5, 1, level1BowStep, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             WrongAttempt("Heating alone cannot conclusively identify bonding type.");
@@ -1184,7 +1269,10 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
     {
         if(Level!=2 || !CanInteract || level2BowPanel==null ||
             !level2BowPanel.activeSelf || level2BowStep<0 || level2BowStep>=2)return;
-        if(choice!=(approvedBow?.At(level2BowStep)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=(approvedBow?.At(level2BowStep)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(5, 2, level2BowStep, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             WrongAttempt("Compare deformation and brittle fracture, then consider the mobile electrons.");
@@ -1301,7 +1389,10 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
     {
         if(Level!=3 || !CanInteract || level3BowPanel==null ||
             !level3BowPanel.activeSelf || level3BowStep<0 || level3BowStep>=2)return;
-        if(choice!=(approvedBow?.At(level3BowStep)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=(approvedBow?.At(level3BowStep)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(5, 3, level3BowStep, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             WrongAttempt("Think about mobile charged particles in ionic and metallic materials.");
@@ -1374,7 +1465,7 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
         if(Level==3)SetLevel3BackgroundFeedbackVisible(false);
         if(scoreText!=null)scoreText.text="SCORE\n"+points.ToString("D6");
         if(finalScore!=null)finalScore.text="FINAL SCORE "+points.ToString("D6");
-        if(Level==3)RevealDiscoveredMaterials();
+        if(Level==3)PolishLevel3CompletionPanel();
         if(completePanel!=null){completePanel.SetActive(true);completePanel.transform.SetAsLastSibling();}
         if(Level==3 && ChemQuestCertificate.AllLevelsComplete() &&
            !ChemQuestAssessmentGate.PostCompleted)
@@ -1386,28 +1477,18 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
             assessment.OpenPostIfEligible();
         }
     }
-    // Reveal real-world material examples ONLY after the student has
-    // correctly classified all three unknown samples and passed the two
-    // BOW conductivity questions. The tests remain fictional simulations.
-    private void RevealDiscoveredMaterials()
+    private void PolishLevel3CompletionPanel()
     {
         if(completePanel==null)return;
         var description=Find(completePanel.transform,"Description")?.GetComponent<TMP_Text>();
         if(description==null)return;
-        description.text=
-            "<color=#74DCFF><b>SAMPLE A - PARAFFIN WAX</b></color>  |  Covalent molecular\n"+
-            "No mobile charge carriers: OFF in solid and molten states.\n"+
-            "<color=#DEB2FF><b>SAMPLE B - SODIUM CHLORIDE (NaCl)</b></color>  |  Ionic\n"+
-            "Ions move when molten or dissolved: OFF / ON / ON.\n"+
-            "<color=#89F4D4><b>SAMPLE C - COPPER (Cu)</b></color>  |  Metallic\n"+
-            "Mobile electrons conduct in solid and molten states: ON / ON.";
+        description.text="Classification and learning check complete.";
         var rt=description.rectTransform;
         rt.anchorMin=rt.anchorMax=new Vector2(.5f,.5f);
         rt.pivot=new Vector2(.5f,.5f);
-        // Six lines fit between the title and final score without overlap.
         rt.anchoredPosition=new Vector2(0,51);
-        rt.sizeDelta=new Vector2(662,142);
-        description.fontSize=15;
+        rt.sizeDelta=new Vector2(662,54);
+        description.fontSize=20;
         description.lineSpacing=0;
         description.alignment=TextAlignmentOptions.Center;
         description.textWrappingMode=TextWrappingModes.Normal;

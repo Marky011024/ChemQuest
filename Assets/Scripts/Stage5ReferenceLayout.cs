@@ -333,6 +333,7 @@ public sealed class Stage5ReferenceLayout : MonoBehaviour
         touchController=hit.gameObject.AddComponent<Stage5ReferenceTouchController>();
         touchController.Setup(GetComponent<Stage5ElementCrucibleGame>(),this,level);
         if(level==3)PolishLevel3Reference();
+        PlaceEdgeHud();
         ready=true;
         Debug.Log("CHEMQUEST: Exact Stage 5 reference artwork and functional hit targets loaded for Level "+level);
         return true;
@@ -1560,6 +1561,15 @@ public sealed class Stage5ReferenceLayout : MonoBehaviour
     private void RestoreStage5Backdrop(Sprite reference)
     {
         if(canvas==null || reference==null)return;
+        // Keep art, live overlays and mapped input on the same 16:9 frame.
+        // On wider phones the base laboratory fills the space outside it.
+        var scaler=canvas.GetComponent<CanvasScaler>();
+        if(scaler!=null)
+        {
+            scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution=new Vector2(1280,720);
+            scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
+        }
         var backdrop=Find(canvas,"ExactStage5ReferenceBackdrop") as RectTransform;
         if(backdrop==null)return;
         backdrop.gameObject.SetActive(true);
@@ -1572,10 +1582,7 @@ public sealed class Stage5ReferenceLayout : MonoBehaviour
         image.type=Image.Type.Simple;
         image.preserveAspect=false;
         image.raycastTarget=false;
-        backdrop.anchorMin=Vector2.zero;
-        backdrop.anchorMax=Vector2.one;
-        backdrop.offsetMin=Vector2.zero;
-        backdrop.offsetMax=Vector2.zero;
+        Rect(backdrop,Vector2.zero,new Vector2(1280,720));
         backdrop.localScale=Vector3.one;
 
         // IMPORTANT: "Background" is an independent scene Image whose
@@ -1701,6 +1708,7 @@ public sealed class Stage5ReferenceLayout : MonoBehaviour
         {
             touchController.Setup(GetComponent<Stage5ElementCrucibleGame>(),this,level);
         }
+        PlaceEdgeHud();
         if(previous!=null)previous.HideForReferenceArt();
         if(preview!=null)preview.gameObject.SetActive(false);
         if(heatingSample!=null)heatingSample.gameObject.SetActive(false);
@@ -1717,6 +1725,93 @@ public sealed class Stage5ReferenceLayout : MonoBehaviour
         if(level==1)ReferenceHeatChanged(0f);
         if(level==3)SetConductivityVisual(false,false);
         Debug.Log("CHEMQUEST Stage 5: Reused saved, editable hierarchy (Level "+level+").");
+    }
+
+    private void PlaceEdgeHud()
+    {
+        if(touchController==null || !touchController.isActiveAndEnabled)return;
+        foreach(var name in new[]{"MenuButton","PauseButton","Stage5PauseButton"})
+        {
+            var button=Find(canvas,name);
+            if(button!=null)button.gameObject.SetActive(false);
+        }
+
+        // Cover the painted HUD in the centered art. The live HUD below
+        // is anchored to the outer gameplay canvas, independent of that art.
+        var leftCover=EnsureHudImage("Stage5PaintedLeftHudCover");
+        leftCover.color=new Color32(5,29,57,255);
+        Rect(leftCover.transform,
+            new Vector2(-444,320),new Vector2(392,80));
+        var rightCover=EnsureHudImage("Stage5PaintedRightHudCover");
+        rightCover.color=new Color32(5,29,57,255);
+        Rect(rightCover.transform,
+            new Vector2(575,326),new Vector2(130,68));
+
+        var menu=EnsureHudImage("Stage5EdgeMenu");
+        PlaceHudEdge(menu.rectTransform,0,new Vector2(12,-12),new Vector2(60,56));
+        menu.raycastTarget=true;
+        var menuButton=menu.GetComponent<Button>();
+        if(menuButton==null)
+        {
+            menuButton=menu.gameObject.AddComponent<Button>();
+            menuButton.targetGraphic=menu;
+            menuButton.onClick.AddListener(()=>GetComponent<Stage5ElementCrucibleGame>().ReferenceAction(50));
+            for(int i=0;i<3;i++)
+            {
+                var line=NewImage(menu.transform,"MenuLine"+i,null,Color.white);
+                Rect(line.transform,new Vector2(0,12-i*12),new Vector2(30,4));
+            }
+        }
+
+        var energy=Find(canvas,"Stage5EnergyPanel") as RectTransform;
+        if(energy==null)
+        {
+            energy=EnsureHudImage("Stage5EnergyPanel").rectTransform;
+            NewText(energy,"Stage5EnergyTitle","ENERGY",16,
+                new Vector2(-103,15),new Vector2(95,24),Color.white);
+            for(int i=1;i<=5;i++)
+            {
+                var icon=Find(canvas,"Energy"+i)?.GetComponent<Image>();
+                if(icon==null)continue;
+                icon.transform.SetParent(energy,false);
+                Rect(icon.transform,new Vector2(-103+(i-1)*34,-9),new Vector2(27,31));
+            }
+        }
+        PlaceHudEdge(energy,0,new Vector2(80,-12),new Vector2(300,56));
+        if(dynamicEnergy!=null)
+        {
+            dynamicEnergy.transform.SetParent(energy,false);
+            Rect(dynamicEnergy.transform,new Vector2(110,-7),new Vector2(68,27));
+        }
+        var energyMask=Find(canvas,"ReferenceEnergyMask");
+        if(energyMask!=null)energyMask.gameObject.SetActive(false);
+
+        var score=Find(canvas,"ReferenceScoreMask") as RectTransform;
+        if(score!=null && dynamicScore!=null)
+        {
+            PlaceHudEdge(score,1,new Vector2(-12,-12),new Vector2(116,56));
+            Rect(dynamicScore.transform,new Vector2(0,-11),new Vector2(112,26));
+            if(Find(score,"Stage5EdgeScoreTitle")==null)
+                NewText(score,"Stage5EdgeScoreTitle","SCORE",16,
+                    new Vector2(0,13),new Vector2(112,24),Gold);
+        }
+    }
+
+    private Image EnsureHudImage(string name)
+    {
+        var image=Find(canvas,name)?.GetComponent<Image>();
+        if(image==null)image=NewImage(canvas,name,null,Navy);
+        image.transform.SetAsLastSibling();
+        return image;
+    }
+
+    private static void PlaceHudEdge(RectTransform rect,float edge,Vector2 position,Vector2 size)
+    {
+        rect.SetAsLastSibling();
+        rect.anchorMin=rect.anchorMax=new Vector2(edge,1);
+        rect.pivot=new Vector2(edge,1);
+        rect.anchoredPosition=position;
+        rect.sizeDelta=size;
     }
 
     public void ReferenceHeatChanged(float value)

@@ -70,8 +70,8 @@ public sealed class Stage5Level3ModularUI : MonoBehaviour
         matte.color=Deep;
         matte.type=Image.Type.Simple;
         // Cover the entire pre-painted second title but not the top STAGE 5 HUD.
-        Place(matte.rectTransform,new Vector2(0,-53),
-            new Vector2(1124,584));
+        Place(matte.rectTransform,new Vector2(0,-60),
+            new Vector2(1280,600));
         matte.rectTransform.SetAsFirstSibling();
         Label(ui,"LevelTitle","SOLUTION & PHASE CONDUCTIVITY",
             new Vector2(0,177),new Vector2(1010,40),29,Gold);

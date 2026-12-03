@@ -54,6 +54,7 @@ public class Stage4ElectronOceanGame : MonoBehaviour
     public bool CanInteract => !failed&&!completed&&!paused&&Time.timeScale>0f &&
         EnergyManager.Instance!=null&&EnergyManager.Instance.HasEnergy;
     public bool IsLevel1 => Level==1;
+    public bool IsLevel2 => Level==2;
     private string Metal => PlayerPrefs.GetString(MetalKey,"Cu")=="Mg"?"Mg":"Cu";
     private string Title => Level==1?"LATTICE & ELECTRON CLOUD":
         Level==2?"VOLTAGE DRIFT & CONDUCTIVITY":"MALLEABILITY & STRESS TEST";
@@ -1215,7 +1216,10 @@ public class Stage4ElectronOceanGame : MonoBehaviour
         if(Level!=1 || !CanInteract || level1BowPanel==null ||
             !level1BowPanel.activeSelf || level1BowStep<0 ||
             level1BowStep>=2)return;
-        if(choice!=(approvedBow?.At(level1BowStep)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=(approvedBow?.At(level1BowStep)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(4, 1, level1BowStep, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             RegisterMistake();
@@ -1333,7 +1337,10 @@ public class Stage4ElectronOceanGame : MonoBehaviour
         if(Level!=2 || !CanInteract || level2BowPanel==null ||
             !level2BowPanel.activeSelf || level2BowStep<0 ||
             level2BowStep>=2)return;
-        if(choice!=(approvedBow?.At(level2BowStep)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=(approvedBow?.At(level2BowStep)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(4, 2, level2BowStep, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             RegisterMistake();
@@ -1404,7 +1411,12 @@ public class Stage4ElectronOceanGame : MonoBehaviour
         if(terminalsPlaced<2)
         {
             if(feedback!=null)feedback.text="Attach both terminals first (negative left, positive right).";
-            RegisterMistake();return;
+            return;
+        }
+        if(!TerminalsAreCorrect())
+        {
+            if(feedback!=null)feedback.text="Press CHECK to verify the terminal positions.";
+            return;
         }
         powerOn=!powerOn;
         var text=switchButton?.GetComponentInChildren<TMP_Text>(true);
@@ -1665,7 +1677,10 @@ public class Stage4ElectronOceanGame : MonoBehaviour
         if(Level!=3 || !CanInteract || level3BowPanel==null ||
             !level3BowPanel.activeSelf || level3BowStep<0 ||
             level3BowStep>=2)return;
-        if(choice!=(approvedBow?.At(level3BowStep)?.correct ?? 0))
+        if (EnergyManager.Instance != null && !EnergyManager.Instance.HasEnergy) return;
+        bool wrongAnswer = choice!=(approvedBow?.At(level3BowStep)?.correct ?? 0);
+        using var recordedAnswer = ChemQuestQuizRecord.RecordAnswer(4, 3, level3BowStep, !wrongAnswer);
+        if (wrongAnswer)
         {
             ChemQuestSoundtrack.Wrong();
             RegisterMistake();
@@ -1766,6 +1781,13 @@ public class Stage4ElectronOceanGame : MonoBehaviour
                 "Metal layers shifted while bonding remained. Press CHECK for the Malleability Puzzle.";
         }
     }
+    private bool TerminalsAreCorrect()
+    {
+        foreach(var zone in zones)
+            if((zone.Kind==2 || zone.Kind==3) && !zone.CorrectPlacement)return false;
+        return terminalsPlaced==2;
+    }
+
     private void Check()
     {
         if(!CanInteract)return;
@@ -1805,8 +1827,25 @@ public class Stage4ElectronOceanGame : MonoBehaviour
             else if(feedback!=null)feedback.text="Malleability challenge unavailable. Reopen scene.";
             return;
         }
-        if(Level==2 && terminalsPlaced==2 && observedDrift)
+        if(Level==2)
         {
+            if(terminalsPlaced<2)
+            {
+                if(feedback!=null)feedback.text="Attach both terminals before checking.";
+                return;
+            }
+            if(!TerminalsAreCorrect())
+            {
+                RegisterMistake();
+                if(!failed && feedback!=null)
+                    feedback.text="Check terminal polarity. Press RESET to rearrange the terminals.";
+                return;
+            }
+            if(!observedDrift)
+            {
+                if(feedback!=null)feedback.text="Turn on the switch and observe electron drift before checking again.";
+                return;
+            }
             if(driftPuzzlePanel==null)EnsureDriftPuzzle();
             if(driftPuzzlePanel!=null)
             {

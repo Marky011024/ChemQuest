@@ -18,6 +18,16 @@ public class H2OWaterBondManager : MonoBehaviour, IDropHandler
 
     private int electronsAccepted = 0;
     private bool bondCompleted = false;
+    private int oxygenElectrons;
+    public bool IsFilled => electronsAccepted == 2;
+    public bool IsCorrect => IsFilled && oxygenElectrons == 1;
+
+    public void ResetPlacement()
+    {
+        electronsAccepted = 0;
+        oxygenElectrons = 0;
+        if (sharedElectronPair != null) sharedElectronPair.gameObject.SetActive(false);
+    }
 
     private void Start()
     {
@@ -38,16 +48,15 @@ public class H2OWaterBondManager : MonoBehaviour, IDropHandler
         H2DraggableElectron electron =
             droppedObject.GetComponent<H2DraggableElectron>();
 
-        // Invalid objects are not accepted.
-        // Failed electron drops are tracked by
-        // H2DraggableElectron.
-        if (electron == null || !electron.enabled || !electron.CanDrag)
+        // Only an available electron can be placed in this slot.
+        if (electron == null || !electron.enabled || !electron.CanDrag || electron.IsHydrogenPuzzleElectron)
         {
             Debug.Log("Invalid object dropped on water bond zone!");
             return;
         }
 
         electronsAccepted++;
+        if (electron.IsOxygenElectron) oxygenElectrons++;
 
         electron.MarkAccepted();
         droppedObject.SetActive(false);
@@ -57,13 +66,15 @@ public class H2OWaterBondManager : MonoBehaviour, IDropHandler
             " water bond: " + electronsAccepted + "/2"
         );
 
-        if (electronsAccepted == 2)
+        if (sharedElectronPair != null)
         {
-            CompleteBond();
+            sharedElectronPair.text = (new string('O', oxygenElectrons) +
+                new string('H', electronsAccepted - oxygenElectrons)).PadRight(2, '○').Insert(1, "  ");
+            sharedElectronPair.gameObject.SetActive(true);
         }
     }
 
-    private void CompleteBond()
+    public void ConfirmPlacement()
     {
         if (bondCompleted)
             return;

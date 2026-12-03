@@ -51,7 +51,6 @@ public class Stage3Level3PairDrag : MonoBehaviour, IBeginDragHandler, IDragHandl
         if (!Accepted)
         {
             rect.anchoredPosition = home;
-            if (Game != null && Game.CanInteract) Game.WrongPlacement();
         }
     }
 
