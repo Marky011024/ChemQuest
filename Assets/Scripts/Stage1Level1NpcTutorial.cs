@@ -475,7 +475,7 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
         step = 0;
         activeGuide = true;
         animationClock = 0f;
-        guideRoot.SetActive(true);
+        guideRoot.SetActive(EnergyManager.Instance == null || EnergyManager.Instance.HasEnergy);
         if (guideButton != null) guideButton.SetActive(false);
         ShowStep();
     }
@@ -631,10 +631,15 @@ public sealed class Stage1Level1NpcTutorial : MonoBehaviour
             return;
         }
         if (!activeGuide) return;
-        bool gameplayRunning = Time.timeScale > 0f;
+        bool gameplayRunning = Time.timeScale > 0f &&
+            (EnergyManager.Instance == null || EnergyManager.Instance.HasEnergy);
         if (guideRoot.activeSelf != gameplayRunning)
             guideRoot.SetActive(gameplayRunning);
-        if (!gameplayRunning) return;
+        if (!gameplayRunning)
+        {
+            RestoreMicroscopicButton();
+            return;
+        }
 
         animationClock += Time.unscaledDeltaTime;
         // Tutorial stays synchronized with real student interactions; never automates them.
