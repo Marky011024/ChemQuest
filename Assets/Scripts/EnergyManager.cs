@@ -101,8 +101,10 @@ public class EnergyManager : MonoBehaviour
             if (label != null) label.color = alert;
 
         // Prefer the level's existing modal and its navigation buttons.
-        if (levelEnergyPanels.Exists(panel => panel != null && panel.gameObject.activeInHierarchy))
+        var activePanel = levelEnergyPanels.Find(panel => panel != null && panel.gameObject.activeInHierarchy);
+        if (activePanel != null)
         {
+            RaiseEnergyPanel(activePanel);
             if (warningOutline != null) warningOutline.gameObject.SetActive(false);
             return;
         }
@@ -117,6 +119,16 @@ public class EnergyManager : MonoBehaviour
 
         warningOutline.gameObject.SetActive(true);
         warningOutline.color = alert;
+    }
+
+    private static void RaiseEnergyPanel(RectTransform panel)
+    {
+        var canvas = panel.GetComponent<Canvas>();
+        if (canvas == null) canvas = panel.gameObject.AddComponent<Canvas>();
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = 32500;
+        if (panel.GetComponent<GraphicRaycaster>() == null)
+            panel.gameObject.AddComponent<GraphicRaycaster>();
     }
 
     private void RestoreEnergyHud()
