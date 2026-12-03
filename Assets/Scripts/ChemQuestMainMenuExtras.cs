@@ -24,6 +24,7 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
     };
     private Transform achievementsPanel;
     private Transform testResultsButton, testResultsPanel, preTestResults, postTestResults;
+    private RectTransform testResultsMenuBackdrop;
 
     private void Start()
     {
@@ -181,8 +182,13 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         root.Find(post)?.gameObject.SetActive(false);
 
         if (root.Find(entry) == null)
-            AddButton(root, entry, "TEST RESULTS", new Vector2(469, 222), new Vector2(296, 58), MidNavy);
+            AddButton(root, entry, "TEST RESULTS", new Vector2(0, -251), new Vector2(420, 68), MidNavy);
         testResultsButton = root.Find(entry);
+        var resultsRect = (RectTransform)testResultsButton;
+        resultsRect.anchoredPosition = new Vector2(0, -251);
+        resultsRect.sizeDelta = new Vector2(420, 68);
+        ((RectTransform)resultsRect.Find("Label")).sizeDelta = resultsRect.sizeDelta;
+        testResultsMenuBackdrop = root.Find("MenuBackdrop") as RectTransform;
 
         testResultsPanel = root.parent.Find("TestResultsPanel");
         if (testResultsPanel == null)
@@ -220,7 +226,14 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
     {
         bool pre = ChemQuestAssessmentGate.PreCompleted;
         bool post = ChemQuestAssessmentGate.PostCompleted;
-        if (testResultsButton != null) testResultsButton.gameObject.SetActive(pre || post);
+        bool showEntry = pre || post;
+        if (testResultsButton != null) testResultsButton.gameObject.SetActive(showEntry || !Application.isPlaying);
+        if (testResultsMenuBackdrop != null)
+        {
+            bool expanded = showEntry || !Application.isPlaying;
+            testResultsMenuBackdrop.anchoredPosition = new Vector2(0, expanded ? -126 : -83);
+            testResultsMenuBackdrop.sizeDelta = new Vector2(470, expanded ? 362 : 276);
+        }
         UpdateResultRow(preTestResults, pre, post ? 58 : 0, "PRE-TEST", ChemQuestAssessmentGate.PreScore);
         UpdateResultRow(postTestResults, post, pre ? -58 : 0, "POST-TEST", ChemQuestAssessmentGate.PostScore);
     }

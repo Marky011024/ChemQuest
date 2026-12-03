@@ -28,6 +28,10 @@ public static class ChemQuestMainMenuInstaller
         var extras=manager.GetComponent<ChemQuestMainMenuExtras>();
         if(extras==null)extras=manager.AddComponent<ChemQuestMainMenuExtras>();
         extras.Build();
+        var assessment = manager.GetComponent<ChemQuestAssessmentGate>();
+        if (assessment == null) assessment = manager.gameObject.AddComponent<ChemQuestAssessmentGate>();
+        assessment.BuildResultsTemplate();
+        EditorUtility.SetDirty(assessment);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
 

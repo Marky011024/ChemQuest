@@ -166,6 +166,7 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
     }
 
     private bool post;
+    [SerializeField] private GameObject resultsTemplate;
     private GameObject overlay;
     private TMP_Text titleLabel, progressLabel, questionLabel, hintLabel;
     private readonly TMP_Text[] choices=new TMP_Text[4];
@@ -267,33 +268,33 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
         attemptSnapshot = Parse(snapshot);
         bool knownQuestions = PlayerPrefs.HasKey(snapshotKey) &&
             (snapshot.Length == 0 || attemptSnapshot != null);
-        var card = CreateCard();
-        titleLabel = Text(card, "ResultsTitle", post ? "POST-TEST RESULTS" : "PRE-TEST RESULTS",
-            36, new Color32(255,199,88,255), new Vector2(0,239), new Vector2(905,60));
+        if (resultsTemplate == null) BuildResultsTemplate();
+        overlay = resultsTemplate;
+        var card = overlay.transform.Find("ScreenBlocker/AssessmentCard");
+        titleLabel = card.Find("ResultsTitle").GetComponent<TMP_Text>();
+        titleLabel.text = post ? "POST-TEST RESULTS" : "PRE-TEST RESULTS";
         int score = PlayerPrefs.GetInt(ScoreKey);
-        Text(card, "ResultsScore", $"SCORE  {score}/{ItemCount}  ({score * 100f / ItemCount:0}%)",
-            28, Color.white, new Vector2(0,175), new Vector2(905,50));
-        progressLabel = Text(card, "ResultsPosition", "", 21, Color.white,
-            new Vector2(0,112), new Vector2(905,42));
-        questionLabel = Text(card, "ResultsQuestion", "", 26, Color.white,
-            new Vector2(0,7), new Vector2(860,138));
-        hintLabel = Text(card, "SelectedAnswer", "", 24, new Color32(102,221,239,255),
-            new Vector2(0,-126), new Vector2(860,96));
-        previousReview = AddReviewButton(card, "PREVIOUS", -255, () =>
+        card.Find("ResultsScore").GetComponent<TMP_Text>().text =
+            $"SCORE  {score}/{ItemCount}  ({score * 100f / ItemCount:0}%)";
+        progressLabel = card.Find("ResultsPosition").GetComponent<TMP_Text>();
+        questionLabel = card.Find("ResultsQuestion").GetComponent<TMP_Text>();
+        hintLabel = card.Find("SelectedAnswer").GetComponent<TMP_Text>();
+        previousReview = BindReviewButton(card, "PREVIOUS", () =>
         {
             reviewIndex--;
             DrawReview(knownQuestions);
         });
-        nextReview = AddReviewButton(card, "NEXT", 255, () =>
+        nextReview = BindReviewButton(card, "NEXT", () =>
         {
             reviewIndex++;
             DrawReview(knownQuestions);
         });
-        AddReviewButton(card, "CLOSE", 0, () =>
+        BindReviewButton(card, "CLOSE", () =>
         {
             CloseOverlay();
             onClose?.Invoke();
         });
+        overlay.SetActive(true);
         DrawReview(knownQuestions);
     }
 
@@ -310,22 +311,51 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
         nextReview.interactable = reviewIndex < ItemCount - 1;
     }
 
-    private static Button AddReviewButton(Transform card, string label, float x, Action click)
+    public void BuildResultsTemplate()
+    {
+        if (resultsTemplate != null) return;
+        var card = CreateCard();
+        resultsTemplate = overlay;
+        resultsTemplate.name = "ChemQuestTestResultsCanvas";
+        Text(card, "ResultsTitle", "TEST RESULTS", 36, new Color32(255,199,88,255),
+            new Vector2(0,239), new Vector2(905,60));
+        Text(card, "ResultsScore", "SCORE", 28, Color.white,
+            new Vector2(0,175), new Vector2(905,50));
+        Text(card, "ResultsPosition", "QUESTION", 21, Color.white,
+            new Vector2(0,112), new Vector2(905,42));
+        Text(card, "ResultsQuestion", "", 26, Color.white,
+            new Vector2(0,7), new Vector2(860,138));
+        Text(card, "SelectedAnswer", "", 24, new Color32(102,221,239,255),
+            new Vector2(0,-126), new Vector2(860,96));
+        AddReviewButton(card, "PREVIOUS", -255);
+        AddReviewButton(card, "NEXT", 255);
+        AddReviewButton(card, "CLOSE", 0);
+        resultsTemplate.SetActive(false);
+        overlay = null;
+    }
+
+    private static Button BindReviewButton(Transform card, string name, Action click)
+    {
+        var button = card.Find(name).GetComponent<Button>();
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(() => click());
+        return button;
+    }
+
+    private static void AddReviewButton(Transform card, string label, float x)
     {
         var image = Image(card, label, new Color32(24,132,149,255),
             new Vector2(x,-227), new Vector2(215,57));
         var button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
         Text(image.transform, "Label", label, 20, Color.white, Vector2.zero, new Vector2(200,50));
-        button.onClick.AddListener(() => click());
-        return button;
     }
 
     private void CloseOverlay()
     {
         if (overlay == null) return;
         overlay.SetActive(false);
-        Destroy(overlay);
+        if (overlay != resultsTemplate) Destroy(overlay);
         overlay = null;
     }
 

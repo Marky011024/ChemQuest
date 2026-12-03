@@ -36,11 +36,15 @@ public static class ChemQuestCertificateLayoutFix
         controller.ApplyGameCertificateDesign();
         controller.EnsurePerformanceTable();
         controller.EnsureLockedUI();
+        var assessment = controller.GetComponent<ChemQuestAssessmentGate>();
+        if (assessment == null) assessment = controller.gameObject.AddComponent<ChemQuestAssessmentGate>();
+        assessment.BuildResultsTemplate();
+        EditorUtility.SetDirty(assessment);
         EditorUtility.SetDirty(controller);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log("CHEMQUEST certificate: transcript, footer and metadata layout saved in scene hierarchy.");
         EditorUtility.DisplayDialog("Certificate Layout Saved",
-            "The certificate layout and all 15 editable transcript rows have been saved. Press Play to verify before exporting PNG/PDF.", "OK");
+            "The certificate layout and editable Test Results canvas have been saved. Press Play to verify before exporting PNG/PDF.", "OK");
     }
 }
