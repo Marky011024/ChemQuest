@@ -16,20 +16,16 @@ public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
 
     internal static void Install(Button button, TMP_Text label, bool recordUndo)
     {
-        var child = label.transform.Find("LockIcon")?.gameObject;
+        var child = button.transform.Find("LockIcon")?.gameObject ??
+            label.transform.Find("LockIcon")?.gameObject;
         if (child == null)
         {
             child = new GameObject("LockIcon", typeof(RectTransform), typeof(CanvasRenderer),
                 typeof(ChemQuestSelectionLockIcon));
 #if UNITY_EDITOR
             if (recordUndo)
-            {
                 Undo.RegisterCreatedObjectUndo(child, "Add Selection Lock Icon");
-                Undo.SetTransformParent(child.transform, label.transform, "Place Selection Lock Icon");
-            }
-            else
 #endif
-                child.transform.SetParent(label.transform, false);
         }
         else if (!child.TryGetComponent<CanvasRenderer>(out _))
         {
@@ -39,6 +35,17 @@ public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
             else
 #endif
                 child.AddComponent<CanvasRenderer>();
+        }
+
+        // Keep the graphic outside the TMP label's render hierarchy.
+        if (child.transform.parent != button.transform)
+        {
+#if UNITY_EDITOR
+            if (recordUndo)
+                Undo.SetTransformParent(child.transform, button.transform, "Place Selection Lock Icon");
+            else
+#endif
+                child.transform.SetParent(button.transform, false);
         }
 
         if (!child.TryGetComponent<ChemQuestSelectionLockIcon>(out var icon))
@@ -76,6 +83,19 @@ public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
         Refresh();
     }
 
+    public override void SetClipRect(Rect clipRect, bool validRect)
+    {
+        // Existing scenes can briefly load an icon saved before it had a renderer.
+        if (TryGetComponent<CanvasRenderer>(out _))
+            base.SetClipRect(clipRect, validRect);
+    }
+
+    public override void Cull(Rect clipRect, bool validRect)
+    {
+        if (TryGetComponent<CanvasRenderer>(out _))
+            base.Cull(clipRect, validRect);
+    }
+
     private void LateUpdate()
     {
         Refresh();
@@ -100,7 +120,11 @@ public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
             float labelWidth = selectionLabel.GetRenderedValues().x;
             if (labelWidth <= 0)
                 labelWidth = selectionLabel.preferredWidth;
-            rectTransform.anchoredPosition = new Vector2(-labelWidth * 0.5f - 17, 0);
+            var buttonRect = (RectTransform)selectionButton.transform;
+            var labelRect = selectionLabel.rectTransform;
+            Vector2 iconPosition = buttonRect.InverseTransformPoint(
+                labelRect.TransformPoint(labelRect.rect.center - new Vector2(labelWidth * 0.5f + 17, 0)));
+            rectTransform.anchoredPosition = iconPosition - buttonRect.rect.center;
         }
     }
 
