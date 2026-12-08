@@ -1,0 +1,113 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
+[ExecuteAlways]
+public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
+{
+    [SerializeField] private Button selectionButton;
+    [SerializeField] private TMP_Text selectionLabel;
+
+    private bool locked;
+
+    internal static void Install(Button button, TMP_Text label, bool recordUndo)
+    {
+        if (label.transform.Find("LockIcon") != null)
+            return;
+
+        var child = new GameObject("LockIcon", typeof(RectTransform), typeof(ChemQuestSelectionLockIcon));
+#if UNITY_EDITOR
+        if (recordUndo)
+        {
+            Undo.RegisterCreatedObjectUndo(child, "Add Selection Lock Icon");
+            Undo.SetTransformParent(child.transform, label.transform, "Place Selection Lock Icon");
+        }
+        else
+#endif
+            child.transform.SetParent(label.transform, false);
+
+        var icon = child.GetComponent<ChemQuestSelectionLockIcon>();
+#if UNITY_EDITOR
+        if (recordUndo)
+        {
+            Undo.RecordObject(icon, "Set Selection Lock Icon");
+            Undo.RecordObject(icon.rectTransform, "Position Selection Lock Icon");
+        }
+#endif
+        icon.selectionButton = button;
+        icon.selectionLabel = label;
+        icon.color = new Color32(244, 202, 106, 255);
+        icon.raycastTarget = false;
+        var rect = icon.rectTransform;
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(22, 22);
+        icon.Refresh();
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        Refresh();
+    }
+
+    private void LateUpdate()
+    {
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        if (selectionButton == null || selectionLabel == null)
+            return;
+
+        bool showLock = Application.IsPlaying(gameObject)
+            ? !selectionButton.interactable
+            : selectionLabel.text == "LOCKED";
+        if (locked != showLock)
+        {
+            locked = showLock;
+            SetVerticesDirty();
+        }
+
+        if (locked)
+        {
+            float labelWidth = selectionLabel.GetRenderedValues().x;
+            if (labelWidth <= 0)
+                labelWidth = selectionLabel.preferredWidth;
+            rectTransform.anchoredPosition = new Vector2(-labelWidth * 0.5f - 17, 0);
+        }
+    }
+
+    protected override void OnPopulateMesh(VertexHelper mesh)
+    {
+        mesh.Clear();
+        if (!locked)
+            return;
+
+        // Shackle and an outlined body with a keyhole.
+        AddRectangle(mesh, -6, 0, -4, 7);
+        AddRectangle(mesh, 4, 0, 6, 7);
+        AddRectangle(mesh, -4, 7, 4, 9);
+        AddRectangle(mesh, -9, -9, 9, -7);
+        AddRectangle(mesh, -9, -1, 9, 1);
+        AddRectangle(mesh, -9, -7, -7, -1);
+        AddRectangle(mesh, 7, -7, 9, -1);
+        AddRectangle(mesh, -1, -6, 1, -2);
+    }
+
+    private void AddRectangle(VertexHelper mesh, float left, float bottom, float right, float top)
+    {
+        int first = mesh.currentVertCount;
+        mesh.AddVert(new Vector2(left, bottom), color, Vector2.zero);
+        mesh.AddVert(new Vector2(left, top), color, Vector2.zero);
+        mesh.AddVert(new Vector2(right, top), color, Vector2.zero);
+        mesh.AddVert(new Vector2(right, bottom), color, Vector2.zero);
+        mesh.AddTriangle(first, first + 1, first + 2);
+        mesh.AddTriangle(first + 2, first + 3, first);
+    }
+}

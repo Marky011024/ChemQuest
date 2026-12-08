@@ -10,13 +10,6 @@ using UnityEditor.SceneManagement;
 public static class ChemQuestLevelSelectButtons
 {
     private static readonly Color LabelColor = new Color32(255, 246, 224, 255);
-    private static readonly string[] ButtonNames =
-    {
-        "Level1SelectButton",
-        "Level2SelectButton",
-        "Level3SelectButton"
-    };
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
     {
@@ -32,48 +25,64 @@ public static class ChemQuestLevelSelectButtons
 
     private static int Apply(Scene scene, bool recordUndo = false)
     {
-        if (!scene.IsValid() || !scene.isLoaded || scene.name.Length != "Stage1LevelSelection".Length ||
-            !scene.name.StartsWith("Stage", System.StringComparison.Ordinal) ||
-            scene.name[5] < '1' || scene.name[5] > '5' ||
-            !scene.name.EndsWith("LevelSelection", System.StringComparison.Ordinal))
+        if (!scene.IsValid() || !scene.isLoaded)
             return 0;
 
-        var sprite = Resources.Load<Sprite>("ChemQuestMenuButton");
-        if (sprite == null)
+        bool stageSelect = scene.name == "StageSelection";
+        bool levelSelect = scene.name.Length == "Stage1LevelSelection".Length &&
+            scene.name.StartsWith("Stage", System.StringComparison.Ordinal) &&
+            scene.name[5] >= '1' && scene.name[5] <= '5' &&
+            scene.name.EndsWith("LevelSelection", System.StringComparison.Ordinal);
+        if (!stageSelect && !levelSelect)
             return 0;
+
+        var sprite = levelSelect ? Resources.Load<Sprite>("ChemQuestMenuButton") : null;
+        string prefix = stageSelect ? "Stage" : "Level";
 
         int updated = 0;
         foreach (var root in scene.GetRootGameObjects())
         {
             foreach (var button in root.GetComponentsInChildren<Button>(true))
             {
-                if (System.Array.IndexOf(ButtonNames, button.name) < 0 ||
-                    !button.TryGetComponent<Image>(out var image))
+                int index = button.name.Length == (prefix + "1SelectButton").Length
+                    ? button.name[prefix.Length] - '0'
+                    : 0;
+                if (index < 1 || index > (stageSelect ? 5 : 3) ||
+                    button.name != prefix + index + "SelectButton")
                     continue;
 
                 var label = button.GetComponentInChildren<TMP_Text>(true);
 #if UNITY_EDITOR
-                if (recordUndo)
+                if (recordUndo && label != null)
                 {
-                    Undo.RecordObject(image, "Style Level Select Button");
-                    if (label != null)
-                        Undo.RecordObject(label, "Style Level Select Label");
+                    Undo.RecordObject(label, "Preview Selection Lock");
+                    bool unlocked = stageSelect ? ChemQuestStudentProgress.IsStageUnlocked(index) :
+                        index == 1 || PlayerPrefs.GetInt(scene.name.Substring(0, 6) +
+                            "Level" + (index - 1) + "Completed", 0) == 1;
+                    label.text = unlocked ? "SELECT" : "LOCKED";
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(label);
                 }
 #endif
-                image.sprite = sprite;
-                image.type = Image.Type.Sliced;
-                image.color = Color.white;
-                if (label != null)
-                    label.color = LabelColor;
-
+                if (sprite != null && button.TryGetComponent<Image>(out var image))
+                {
 #if UNITY_EDITOR
-                if (recordUndo)
-                {
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(image);
-                    if (label != null)
-                        PrefabUtility.RecordPrefabInstancePropertyModifications(label);
-                }
+                    if (recordUndo)
+                        Undo.RecordObject(image, "Style Level Select Button");
 #endif
+                    image.sprite = sprite;
+                    image.type = Image.Type.Sliced;
+                    image.color = Color.white;
+                    if (label != null)
+                        label.color = LabelColor;
+#if UNITY_EDITOR
+                    if (recordUndo)
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(image);
+#endif
+                }
+
+                if (label != null)
+                    ChemQuestSelectionLockIcon.Install(button, label, recordUndo);
+
                 updated++;
             }
         }
@@ -82,25 +91,25 @@ public static class ChemQuestLevelSelectButtons
     }
 
 #if UNITY_EDITOR
-    [MenuItem("ChemQuest/Style Level Select Buttons", true)]
+    [MenuItem("ChemQuest/Apply Selection Button Design", true)]
     private static bool CanStyleOpenScene()
     {
         return !EditorApplication.isPlayingOrWillChangePlaymode;
     }
 
-    [MenuItem("ChemQuest/Style Level Select Buttons")]
+    [MenuItem("ChemQuest/Apply Selection Button Design")]
     private static void StyleOpenScene()
     {
         var scene = SceneManager.GetActiveScene();
         int updated = Apply(scene, recordUndo: true);
         if (updated == 0)
         {
-            Debug.LogWarning("Open a Stage 1–5 Level Selection scene and check that ChemQuestMenuButton is imported as a Sprite.");
+            Debug.LogWarning("Open Stage Selection or one of the five Level Selection scenes.");
             return;
         }
 
         EditorSceneManager.MarkSceneDirty(scene);
-        Debug.Log($"Styled {updated} Level Select buttons in {scene.name}. Save the scene to keep the changes.");
+        Debug.Log($"Updated {updated} selection buttons in {scene.name}. Save the scene to keep the changes.");
     }
 #endif
 }
