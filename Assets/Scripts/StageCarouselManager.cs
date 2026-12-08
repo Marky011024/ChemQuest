@@ -67,7 +67,15 @@ public class StageCarouselManager : MonoBehaviour
         }
 
         StyleFrame(root.Find("TopHeader"), sprite);
-        StyleFrame(root.Find("TopHeader/BackButton"), sprite);
+        var back = root.Find("TopHeader/BackButton");
+        StyleFrame(back, sprite);
+        if (SetIcon(back, "Back", new Vector2(-59, 0), 26))
+        {
+            var label = back.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+                label.rectTransform.anchoredPosition = new Vector2(11, label.rectTransform.anchoredPosition.y);
+        }
+        SetIcon(root.Find("TopHeader/EnergyText"), "Bolt", new Vector2(-113, 0), 30);
         var title = root.Find("StageNameText") as RectTransform;
         if (title != null) title.anchoredPosition = new Vector2(0, 290);
         root.Find("StageSubtitleText")?.gameObject.SetActive(false);
@@ -96,7 +104,31 @@ public class StageCarouselManager : MonoBehaviour
         if (arrow is not RectTransform rect) return;
         SetRect(rect, new Vector2(x, -40), new Vector2(70, 98));
         StyleFrame(arrow, sprite);
+        if (SetIcon(arrow, "Chevron", Vector2.zero, 34, flip: x > 0))
+        {
+            var label = arrow.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.gameObject.SetActive(false);
+        }
         arrow.SetAsLastSibling();
+    }
+
+    private static bool SetIcon(Transform parent, string name, Vector2 position, float size, bool flip = false)
+    {
+        if (parent == null) return false;
+        var texture = Resources.Load<Texture2D>("ChemQuestStage" + name);
+        if (texture == null) return false;
+        var icon = parent.Find(name + "Icon")?.GetComponent<RawImage>();
+        if (icon == null)
+        {
+            var child = new GameObject(name + "Icon", typeof(RectTransform), typeof(RawImage));
+            child.transform.SetParent(parent, false);
+            icon = child.GetComponent<RawImage>();
+        }
+        SetRect(icon.rectTransform, position, new Vector2(size, size));
+        icon.texture = texture;
+        icon.uvRect = flip ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1);
+        icon.raycastTarget = false;
+        return true;
     }
 
     private static void StyleLabel(Transform item, Vector2 position, Vector2 size, float fontSize)
