@@ -266,12 +266,25 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         StyleMenuButton(root.Find("TestResultsButton"), new Vector2(0, -222), new Vector2(229, 66), buttonSprite);
         StyleMenuButton(root.Find("SettingsButton"), new Vector2(245, -222), new Vector2(229, 66), buttonSprite);
 
+        AddShortcutIcon(root.Find("AchievementsButton"), "Trophy");
+        AddShortcutIcon(root.Find("TestResultsButton"), "Clipboard");
+        AddShortcutIcon(root.Find("SettingsButton"), "Gear");
+
         var badge = root.Find("PlayerBadge")?.GetComponent<Image>();
         if (badge != null && buttonSprite != null)
         {
             badge.sprite = buttonSprite;
             badge.type = Image.Type.Sliced;
             badge.color = Color.white;
+        }
+        if (badge != null && AddMenuIcon(badge.transform, "Profile", new Vector2(-105, 0), 31))
+        {
+            foreach (string name in new[] {"PlayerName", "ProgressBadge"})
+            {
+                if (root.Find(name) is not RectTransform text) continue;
+                text.anchoredPosition = new Vector2(-464, text.anchoredPosition.y);
+                text.sizeDelta = new Vector2(209, text.sizeDelta.y);
+            }
         }
     }
 
@@ -307,6 +320,26 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         label.color = new Color32(255, 246, 224, 255);
         label.fontStyle |= FontStyles.Bold;
         label.fontSizeMax = size.y > 70 ? 29 : 22;
+    }
+
+    private static void AddShortcutIcon(Transform button, string icon)
+    {
+        if (button == null || !AddMenuIcon(button, icon, new Vector2(-89, 0), 29)) return;
+        if (button.Find("Label") is not RectTransform label) return;
+        label.anchoredPosition = new Vector2(17, 0);
+        label.sizeDelta = new Vector2(164, 54);
+    }
+
+    private static bool AddMenuIcon(Transform parent, string icon, Vector2 position, float size)
+    {
+        if (parent.Find("Icon") != null) return true;
+        var texture = Resources.Load<Texture2D>("ChemQuestMenu" + icon);
+        if (texture == null) return false;
+        var rect = Rect(parent, "Icon", position, new Vector2(size, size));
+        var image = rect.gameObject.AddComponent<RawImage>();
+        image.texture = texture;
+        image.raycastTarget = false;
+        return true;
     }
 
     private static void PositionShortcut(Transform root, string name, float x)
