@@ -31,6 +31,11 @@ public class StageCarouselManager : MonoBehaviour
         };
 
         SetCardPositionsImmediately();
+        // The fourth card intentionally peeks in at the right edge. Keep the
+        // existing white arrows above those cards as they slide underneath.
+        var cardParent = stage1Card != null ? stage1Card.parent : null;
+        cardParent?.Find("PreviousStageButton")?.SetAsLastSibling();
+        cardParent?.Find("NextStageButton")?.SetAsLastSibling();
     }
 
     public void NextStage()

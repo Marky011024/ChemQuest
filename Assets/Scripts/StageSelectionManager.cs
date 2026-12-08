@@ -7,11 +7,22 @@ public class StageSelectionManager : MonoBehaviour
 {
     private void Start()
     {
+        var scene = gameObject.scene;
+        foreach (var label in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (label.gameObject.scene != scene) continue;
+            // The header already contains STAGE SELECT. Some saved scene copies
+            // also have a separate SELECT STAGE overlay above it.
+            if (label.name == "StageTitle" && label.text.Trim() == "SELECT STAGE")
+                label.gameObject.SetActive(false);
+        }
+
         foreach (var button in FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
+            if (button.gameObject.scene != scene) continue;
             if (button.name == "BackButton")
             {
-                button.onClick.RemoveAllListeners();
+                button.onClick = new Button.ButtonClickedEvent();
                 button.onClick.AddListener(ReturnToMainMenu);
                 button.interactable = true;
                 continue;

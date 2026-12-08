@@ -49,13 +49,14 @@ public sealed class ChemQuestSelectionEnergyHUD : MonoBehaviour
     {
         energyLabel=null;
         lastDisplayed=-1;
-        if(!IsSelectionScene(SceneManager.GetActiveScene().name))return;
+        var activeScene = SceneManager.GetActiveScene();
+        if(!IsSelectionScene(activeScene.name))return;
 
         // All six existing scenes name their TMP header "EnergyText".
         foreach(var text in FindObjectsByType<TMP_Text>(
             FindObjectsInactive.Include,FindObjectsSortMode.None))
         {
-            if(text!=null && text.name=="EnergyText" && text.gameObject.scene.IsValid())
+            if(text!=null && text.name=="EnergyText" && text.gameObject.scene == activeScene)
             {
                 energyLabel=text;
                 break;
