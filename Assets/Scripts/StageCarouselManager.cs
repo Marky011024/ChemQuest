@@ -1,5 +1,7 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
 
 public class StageCarouselManager : MonoBehaviour
 {
@@ -21,21 +23,91 @@ public class StageCarouselManager : MonoBehaviour
 
     private void Start()
     {
-        stageCards = new RectTransform[]
-        {
-            stage1Card,
-            stage2Card,
-            stage3Card,
-            stage4Card,
-            stage5Card
-        };
+        ApplyStageSelectDesign();
+    }
 
+    [ContextMenu("Apply Navy and Gold Stage Select Design")]
+    public void ApplyStageSelectDesign()
+    {
+        stageCards = new[] { stage1Card, stage2Card, stage3Card, stage4Card, stage5Card };
+        if (stage1Card == null) return;
+
+        var root = stage1Card.parent;
+        if (root.name == "StageCardViewport") root = root.parent;
+        var viewport = root.Find("StageCardViewport") as RectTransform;
+        if (viewport == null)
+        {
+            var container = new GameObject("StageCardViewport", typeof(RectTransform), typeof(RectMask2D));
+            viewport = (RectTransform)container.transform;
+            viewport.SetParent(root, false);
+            viewport.SetSiblingIndex(stage1Card.GetSiblingIndex());
+        }
+        SetRect(viewport, Vector2.zero, new Vector2(2 * cardSpacing + 432, 620));
+
+        var sprite = Resources.Load<Sprite>("ChemQuestMenuButton");
+        for (int index = 0; index < stageCards.Length; index++)
+        {
+            var card = stageCards[index];
+            if (card == null) continue;
+            string prefix = "Stage" + (index + 1);
+            if (card.parent != viewport) card.SetParent(viewport, false);
+            SetRect(card, new Vector2(0, -40), new Vector2(420, 520));
+            StyleFrame(card, sprite);
+            var artwork = card.Find(prefix + "Artwork") as RectTransform;
+            if (artwork != null) SetRect(artwork, new Vector2(0, 133), new Vector2(380, 206));
+            StyleLabel(card.Find(prefix + "Number"), new Vector2(0, 5), new Vector2(380, 38), 25);
+            StyleLabel(card.Find(prefix + "Title"), new Vector2(0, -53), new Vector2(380, 76), 32);
+            StyleLabel(card.Find(prefix + "Description"), new Vector2(0, -128), new Vector2(372, 62), 23);
+            var select = card.Find(prefix + "SelectButton") as RectTransform;
+            if (select != null)
+            {
+                SetRect(select, new Vector2(0, -211), new Vector2(350, 58));
+                StyleFrame(select, sprite);
+            }
+        }
+
+        StyleFrame(root.Find("TopHeader"), sprite);
+        StyleFrame(root.Find("TopHeader/BackButton"), sprite);
+        var title = root.Find("StageNameText") as RectTransform;
+        if (title != null) title.anchoredPosition = new Vector2(0, 290);
+        root.Find("StageSubtitleText")?.gameObject.SetActive(false);
+        StyleArrow(root.Find("PreviousStageButton"), -790, sprite);
+        StyleArrow(root.Find("NextStageButton"), 790, sprite);
         SetCardPositionsImmediately();
-        // The fourth card intentionally peeks in at the right edge. Keep the
-        // existing white arrows above those cards as they slide underneath.
-        var cardParent = stage1Card != null ? stage1Card.parent : null;
-        cardParent?.Find("PreviousStageButton")?.SetAsLastSibling();
-        cardParent?.Find("NextStageButton")?.SetAsLastSibling();
+    }
+
+    private static void SetRect(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
+
+    private static void StyleFrame(Transform item, Sprite sprite)
+    {
+        if (item == null || sprite == null || !item.TryGetComponent<Image>(out var image)) return;
+        image.sprite = sprite;
+        image.type = Image.Type.Sliced;
+        image.color = Color.white;
+    }
+
+    private static void StyleArrow(Transform arrow, float x, Sprite sprite)
+    {
+        if (arrow is not RectTransform rect) return;
+        SetRect(rect, new Vector2(x, -40), new Vector2(70, 98));
+        StyleFrame(arrow, sprite);
+        arrow.SetAsLastSibling();
+    }
+
+    private static void StyleLabel(Transform item, Vector2 position, Vector2 size, float fontSize)
+    {
+        if (item is not RectTransform rect || !item.TryGetComponent<TMP_Text>(out var label)) return;
+        SetRect(rect, position, size);
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 17;
+        label.fontSizeMax = fontSize;
+        label.fontStyle |= FontStyles.Bold;
+        label.color = new Color32(255, 246, 224, 255);
     }
 
     public void NextStage()
@@ -72,7 +144,7 @@ public class StageCarouselManager : MonoBehaviour
                 continue;
 
             Vector2 position = stageCards[i].anchoredPosition;
-            position.x = (-480f + (i * cardSpacing)) - offset;
+            position.x = ((i - 1) * cardSpacing) - offset;
 
             stageCards[i].anchoredPosition = position;
         }
@@ -95,7 +167,7 @@ public class StageCarouselManager : MonoBehaviour
             startPositions[i] = stageCards[i].anchoredPosition;
 
             targetPositions[i] = new Vector2(
-                (-480f + (i * cardSpacing)) - offset,
+                ((i - 1) * cardSpacing) - offset,
                 stageCards[i].anchoredPosition.y
             );
         }
