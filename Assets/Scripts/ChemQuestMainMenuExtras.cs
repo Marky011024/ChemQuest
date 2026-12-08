@@ -24,7 +24,7 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
     };
     private Transform achievementsPanel;
     private Transform testResultsButton, testResultsPanel, preTestResults, postTestResults;
-    private RectTransform testResultsMenuBackdrop;
+    private Transform menuRoot;
 
     private void Start()
     {
@@ -188,7 +188,8 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         resultsRect.anchoredPosition = new Vector2(0, -251);
         resultsRect.sizeDelta = new Vector2(420, 68);
         ((RectTransform)resultsRect.Find("Label")).sizeDelta = resultsRect.sizeDelta;
-        testResultsMenuBackdrop = root.Find("MenuBackdrop") as RectTransform;
+        menuRoot = root;
+        ApplyCenteredMenuStyle(root);
 
         testResultsPanel = root.parent.Find("TestResultsPanel");
         if (testResultsPanel == null)
@@ -228,14 +229,90 @@ public class ChemQuestMainMenuExtras : MonoBehaviour
         bool post = ChemQuestAssessmentGate.PostCompleted;
         bool showEntry = pre || post;
         if (testResultsButton != null) testResultsButton.gameObject.SetActive(showEntry || !Application.isPlaying);
-        if (testResultsMenuBackdrop != null)
+        if (menuRoot != null)
         {
-            bool expanded = showEntry || !Application.isPlaying;
-            testResultsMenuBackdrop.anchoredPosition = new Vector2(0, expanded ? -126 : -83);
-            testResultsMenuBackdrop.sizeDelta = new Vector2(470, expanded ? 362 : 276);
+            bool threeShortcuts = showEntry || !Application.isPlaying;
+            PositionShortcut(menuRoot, "AchievementsButton", threeShortcuts ? -245 : -123);
+            PositionShortcut(menuRoot, "SettingsButton", threeShortcuts ? 245 : 123);
         }
         UpdateResultRow(preTestResults, pre, post ? 58 : 0, "PRE-TEST", ChemQuestAssessmentGate.PreScore);
         UpdateResultRow(postTestResults, post, pre ? -58 : 0, "POST-TEST", ChemQuestAssessmentGate.PostScore);
+    }
+
+    private static void ApplyCenteredMenuStyle(Transform root)
+    {
+        foreach (string name in new[] {"LogoBackdrop", "Tagline", "MenuBackdrop", "FooterText"})
+            root.Find(name)?.gameObject.SetActive(false);
+
+        var logo = root.Find("ChemQuestLogoArtwork")?.GetComponent<RawImage>();
+        if (logo == null)
+        {
+            var texture = Resources.Load<Texture2D>("ChemQuestMenuLogo");
+            if (texture != null)
+            {
+                var rect = Rect(root, "ChemQuestLogoArtwork", new Vector2(0, 198),
+                    new Vector2(510, 510f * texture.height / texture.width));
+                logo = rect.gameObject.AddComponent<RawImage>();
+                logo.texture = texture;
+                logo.raycastTarget = false;
+            }
+        }
+        if (logo != null) root.Find("ChemQuestLogo")?.gameObject.SetActive(false);
+
+        var buttonSprite = Resources.Load<Sprite>("ChemQuestMenuButton");
+        StyleMenuButton(root.Find("StartButton"), new Vector2(0, 4), new Vector2(490, 82), buttonSprite);
+        StyleMenuButton(root.Find("ContinueButton"), new Vector2(0, -96), new Vector2(490, 82), buttonSprite);
+        StyleMenuButton(root.Find("AchievementsButton"), new Vector2(-245, -222), new Vector2(229, 66), buttonSprite);
+        StyleMenuButton(root.Find("TestResultsButton"), new Vector2(0, -222), new Vector2(229, 66), buttonSprite);
+        StyleMenuButton(root.Find("SettingsButton"), new Vector2(245, -222), new Vector2(229, 66), buttonSprite);
+
+        var badge = root.Find("PlayerBadge")?.GetComponent<Image>();
+        if (badge != null && buttonSprite != null)
+        {
+            badge.sprite = buttonSprite;
+            badge.type = Image.Type.Sliced;
+            badge.color = Color.white;
+        }
+    }
+
+    private static void StyleMenuButton(Transform item, Vector2 position, Vector2 size, Sprite sprite)
+    {
+        if (item is not RectTransform rect) return;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+        var button = rect.GetComponent<Button>();
+        var image = rect.GetComponent<Image>();
+        if (image != null)
+        {
+            image.color = sprite == null ? new Color32(9, 31, 58, 255) : Color.white;
+            if (sprite != null)
+            {
+                image.sprite = sprite;
+                image.type = Image.Type.Sliced;
+            }
+        }
+        if (button != null)
+        {
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color32(227, 239, 255, 255);
+            colors.pressedColor = new Color32(187, 206, 229, 255);
+            button.colors = colors;
+        }
+
+        var label = rect.Find("Label")?.GetComponent<TMP_Text>();
+        if (label == null) return;
+        label.rectTransform.anchoredPosition = Vector2.zero;
+        label.rectTransform.sizeDelta = size - new Vector2(24, 12);
+        label.color = new Color32(255, 246, 224, 255);
+        label.fontStyle |= FontStyles.Bold;
+        label.fontSizeMax = size.y > 70 ? 29 : 22;
+    }
+
+    private static void PositionShortcut(Transform root, string name, float x)
+    {
+        if (root.Find(name) is RectTransform rect)
+            rect.anchoredPosition = new Vector2(x, -222);
     }
 
     private static void UpdateResultRow(Transform row, bool completed, float y, string title, string scoreKey)
