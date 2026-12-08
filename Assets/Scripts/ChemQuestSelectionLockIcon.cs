@@ -6,6 +6,7 @@ using UnityEditor;
 #endif
 
 [ExecuteAlways]
+[RequireComponent(typeof(CanvasRenderer))]
 public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
 {
     [SerializeField] private Button selectionButton;
@@ -15,21 +16,40 @@ public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
 
     internal static void Install(Button button, TMP_Text label, bool recordUndo)
     {
-        if (label.transform.Find("LockIcon") != null)
-            return;
-
-        var child = new GameObject("LockIcon", typeof(RectTransform), typeof(ChemQuestSelectionLockIcon));
-#if UNITY_EDITOR
-        if (recordUndo)
+        var child = label.transform.Find("LockIcon")?.gameObject;
+        if (child == null)
         {
-            Undo.RegisterCreatedObjectUndo(child, "Add Selection Lock Icon");
-            Undo.SetTransformParent(child.transform, label.transform, "Place Selection Lock Icon");
-        }
-        else
+            child = new GameObject("LockIcon", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(ChemQuestSelectionLockIcon));
+#if UNITY_EDITOR
+            if (recordUndo)
+            {
+                Undo.RegisterCreatedObjectUndo(child, "Add Selection Lock Icon");
+                Undo.SetTransformParent(child.transform, label.transform, "Place Selection Lock Icon");
+            }
+            else
 #endif
-            child.transform.SetParent(label.transform, false);
+                child.transform.SetParent(label.transform, false);
+        }
+        else if (!child.TryGetComponent<CanvasRenderer>(out _))
+        {
+#if UNITY_EDITOR
+            if (recordUndo)
+                Undo.AddComponent<CanvasRenderer>(child);
+            else
+#endif
+                child.AddComponent<CanvasRenderer>();
+        }
 
-        var icon = child.GetComponent<ChemQuestSelectionLockIcon>();
+        if (!child.TryGetComponent<ChemQuestSelectionLockIcon>(out var icon))
+        {
+#if UNITY_EDITOR
+            if (recordUndo)
+                icon = Undo.AddComponent<ChemQuestSelectionLockIcon>(child);
+            else
+#endif
+                icon = child.AddComponent<ChemQuestSelectionLockIcon>();
+        }
 #if UNITY_EDITOR
         if (recordUndo)
         {
@@ -47,6 +67,7 @@ public sealed class ChemQuestSelectionLockIcon : MaskableGraphic
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.sizeDelta = new Vector2(22, 22);
         icon.Refresh();
+        icon.SetAllDirty();
     }
 
     protected override void OnEnable()
