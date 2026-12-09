@@ -40,7 +40,7 @@ public static class ChemQuestStudentProgress
         if (PlayerPrefs.GetInt(completedKey) == 1 && PlayerPrefs.HasKey(scoreKey))
             return PlayerPrefs.GetInt(scoreKey);
 
-        score = ChemQuestQuizRecord.HasTrackedMistake(levelPrefix) ? 75 : score;
+        score = ChemQuestQuizRecord.ScoreForCurrentRun(levelPrefix, score);
         PlayerPrefs.SetInt(scoreKey, score);
         PlayerPrefs.SetInt(levelPrefix + "UnifiedScore", 1);
         PlayerPrefs.SetInt(completedKey, 1);

@@ -44,6 +44,12 @@ internal static class ChemQuestQuizRecord
     private static void Increment(string key) =>
         PlayerPrefs.SetInt(key, PlayerPrefs.GetInt(key) + 1);
 
+    internal static int ScoreForCurrentRun(string level, int fallbackScore)
+    {
+        if (SceneManager.GetActiveScene().name != level) return fallbackScore;
+        return runMistakes == 0 ? 100 : 75;
+    }
+
     internal static bool HasTrackedMistake(string level) =>
         PlayerPrefs.GetInt(level + "PuzzleMistakes") +
         PlayerPrefs.GetInt(level + "QuizQuestion1Mistakes") +
