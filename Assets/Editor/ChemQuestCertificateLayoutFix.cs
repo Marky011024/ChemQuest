@@ -37,8 +37,6 @@ public static class ChemQuestCertificateLayoutFix
 
             Undo.RegisterCreatedObjectUndo(table.gameObject, "Show Certificate Energy Columns");
             var header = table.Find("TablePanel0/Header");
-            header.Find("Heading5").name = "QuizEnergyLostHeader";
-            header.Find("Heading6").name = "PuzzleEnergyLostHeader";
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Selection.activeGameObject = header.gameObject;
