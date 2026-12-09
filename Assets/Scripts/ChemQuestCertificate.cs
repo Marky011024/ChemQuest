@@ -27,6 +27,7 @@ public class ChemQuestCertificate : MonoBehaviour
     private static (int Stage, string Title) pendingStage;
     private int certificateStage;
     private string stageTitle;
+    private Texture2D fallbackSealTexture;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetPendingStage() => pendingStage = default;
@@ -739,7 +740,7 @@ public class ChemQuestCertificate : MonoBehaviour
         var seal = sealObject.GetComponent<RawImage>();
         seal.rectTransform.anchoredPosition = new Vector2(340, sealY);
         seal.rectTransform.sizeDelta = Vector2.one * (mastery ? 158f : 182f);
-        seal.texture = Resources.Load<Texture2D>("ChemQuestCertificateSeal");
+        seal.texture = GetCertificateSeal();
         seal.raycastTarget = false;
         PositionText("Score", new Vector2(340, sealY - 12), new Vector2(151, 86), 22, ink);
         Txt(decoration.transform, "ScoreSealMark", mastery ? "MASTERY" : "CQ", mastery ? 18 : 24,
@@ -762,6 +763,54 @@ public class ChemQuestCertificate : MonoBehaviour
         }
         PositionText("CertificateMetadata", new Vector2(0, -244),
             new Vector2(950, 26), 13, ink);
+    }
+
+    private Texture2D GetCertificateSeal()
+    {
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(
+                "Assets/Resources/ChemQuestCertificateSeal.png");
+            if (asset != null) return asset;
+        }
+#endif
+        var texture = Resources.Load<Texture2D>("ChemQuestCertificateSeal");
+        if (texture != null) return texture;
+        if (fallbackSealTexture != null) return fallbackSealTexture;
+
+        const int size = 192;
+        var pixels = new Color32[size * size];
+        var center = Vector2.one * (size - 1) * 0.5f;
+        var amber = new Color32(151, 84, 9, 255);
+        var fill = new Color32(253, 222, 142, 255);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            var offset = new Vector2(x, y) - center;
+            float radius = offset.magnitude;
+            float edge = 90f + 3f * Mathf.Cos(20f * Mathf.Atan2(offset.y, offset.x));
+            Color32 color = radius < 77f ? fill : radius < 83f && radius > 79f ? amber : Gold;
+            color.a = (byte)Mathf.Clamp(Mathf.RoundToInt((edge - radius) * 255f), 0, 255);
+            pixels[y * size + x] = color;
+        }
+
+        fallbackSealTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "Generated Certificate Seal",
+            hideFlags = HideFlags.DontSave,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        fallbackSealTexture.SetPixels32(pixels);
+        fallbackSealTexture.Apply(false, true);
+        return fallbackSealTexture;
+    }
+
+    private void OnDestroy()
+    {
+        if (fallbackSealTexture == null) return;
+        if (Application.isPlaying) Destroy(fallbackSealTexture);
+        else DestroyImmediate(fallbackSealTexture);
     }
 
     private void Refresh()
