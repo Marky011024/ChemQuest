@@ -422,8 +422,26 @@ public class ChemQuestCertificate : MonoBehaviour
             SetTableText(row, "Column7", ChemQuestQuizRecord.ReadPuzzleEnergy(stage, level).ToString());
             SetTableText(row, "Column8", hint ? "Yes" : tracked ? "No" : "--");
         }
-        Set("Score", scoredLevels == 15 ? (overallPoints / 15f).ToString("0.0") + "%\nLEVEL SCORE" :
-            "5 / 5\nMODULES");
+        if (scoredLevels == 15)
+        {
+            var (grade, remark) = GradeForLevelScore(overallPoints / 15f);
+            Set("Score", grade);
+            Set("MasteryGradeRemark", remark);
+        }
+        else
+        {
+            Set("Score", "--");
+            Set("MasteryGradeRemark", "Grade unavailable");
+        }
+    }
+
+    private static (string Grade, string Remark) GradeForLevelScore(float score)
+    {
+        if (score >= 97f) return ("A+", "Outstanding");
+        if (score >= 90f) return ("A", "Excellent");
+        if (score >= 85f) return ("B", "Very Good");
+        if (score >= 80f) return ("C", "Good");
+        return ("D", "Needs More Practice");
     }
 
     private static string RecordedCount(string key, bool tracked) =>
@@ -673,7 +691,7 @@ public class ChemQuestCertificate : MonoBehaviour
         Set("DocumentTitle", "Certificate of Chemical Mastery");
         Set("Achievement", "For successfully completing all 15 levels across five chemistry stages.");
         Set("Stages", "PRE-TEST  --/15     |     POST-TEST  --/15");
-        Set("Score", "--\nLEVEL SCORE");
+        Set("Score", "--");
         Set("CertificateMetadata", "ISSUED: --    |    ID: --");
     }
 #endif
@@ -748,9 +766,18 @@ public class ChemQuestCertificate : MonoBehaviour
         seal.rectTransform.sizeDelta = Vector2.one * (mastery ? 158f : 182f);
         seal.texture = GetCertificateSeal();
         seal.raycastTarget = false;
-        PositionText("Score", new Vector2(340, sealY - 12), new Vector2(151, 86), 22, ink);
-        Txt(decoration.transform, "ScoreSealMark", mastery ? "MASTERY" : "CQ", mastery ? 18 : 24,
-            new Vector2(340, sealY + (mastery ? 35 : 43)), new Vector2(112, 34), amber);
+        if (mastery)
+        {
+            PositionText("Score", new Vector2(340, sealY + 16), new Vector2(120, 55), 44, ink);
+            Txt(decoration.transform, "MasteryGradeRemark", "", 16,
+                new Vector2(340, sealY - 24), new Vector2(110, 42), ink);
+        }
+        else
+        {
+            PositionText("Score", new Vector2(340, sealY - 12), new Vector2(151, 86), 22, ink);
+            Txt(decoration.transform, "ScoreSealMark", "CQ", 24,
+                new Vector2(340, sealY + 43), new Vector2(112, 34), amber);
+        }
         if (mastery)
         {
             PositionText("Stages", new Vector2(0, -40), new Vector2(960, 24), 16, ink);
