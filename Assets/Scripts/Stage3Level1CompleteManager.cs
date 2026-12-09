@@ -61,7 +61,7 @@ public class Stage3Level1CompleteManager : MonoBehaviour
         if (levelCompleted || runFailed)
             return;
 
-        wrongAttempts++;
+        wrongAttempts = ChemQuestQuizRecord.RegisterLevelMistake();
 
         Debug.Log("Wrong attempts: " + wrongAttempts);
 
@@ -160,7 +160,7 @@ public class Stage3Level1CompleteManager : MonoBehaviour
 
             score = wrongAttempts == 0 ? 100 : 75;
 
-            ChemQuestStudentProgress.SaveFirstLevelScore("Stage3Level1", score);
+            score = ChemQuestStudentProgress.SaveFirstLevelScore("Stage3Level1", score);
             UpdateScoreDisplay();
 
 

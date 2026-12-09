@@ -58,7 +58,7 @@ public class Level2EnergyAnswerManager : MonoBehaviour
         if (answeredCorrectly || levelFailed)
             return;
 
-        wrongAttempts++;
+        wrongAttempts = ChemQuestQuizRecord.RegisterLevelMistake();
 
         if (wrongAttempts == 1)
         {

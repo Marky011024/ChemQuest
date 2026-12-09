@@ -1876,7 +1876,7 @@ public class Stage4ElectronOceanGame : MonoBehaviour
     public void RegisterMistake()
     {
         if(!CanInteract)return;
-        mistakes++;
+        mistakes = ChemQuestQuizRecord.RegisterLevelMistake();
         if(mistakes==1)
         {
             int currentBowStep=Level==1?level1BowStep:Level==2?level2BowStep:level3BowStep;
@@ -1905,7 +1905,7 @@ public class Stage4ElectronOceanGame : MonoBehaviour
     {
         completed=true;
         int scoreValue=mistakes==0?100:75;
-        ChemQuestStudentProgress.SaveFirstLevelScore("Stage4Level"+Level, scoreValue);
+        scoreValue = ChemQuestStudentProgress.SaveFirstLevelScore("Stage4Level"+Level, scoreValue);
         if(Level<3)PlayerPrefs.SetInt("Stage4Level"+(Level+1)+"Unlocked",1);
         else PlayerPrefs.SetInt("Stage4Completed",1);
         PlayerPrefs.Save();

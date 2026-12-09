@@ -1,12 +1,54 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 internal static class ChemQuestQuizRecord
 {
     internal const int QuestionsPerLevel = 2;
     private static string activeQuestion;
     private static bool trackActiveHint;
+    private static int runMistakes;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Install()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        runMistakes = 0;
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode != LoadSceneMode.Single) return;
+        runMistakes = 0;
+        if (PlayerPrefs.GetInt(scene.name + "PendingLevelRetry") != 1) return;
+        PlayerPrefs.DeleteKey(scene.name + "PendingLevelRetry");
+        if (PlayerPrefs.GetInt(scene.name + "Completed") != 1)
+            Increment(scene.name + "LevelRetries");
+        PlayerPrefs.Save();
+    }
+
+    internal static int RegisterLevelMistake()
+    {
+        string scene = SceneManager.GetActiveScene().name;
+        if (PlayerPrefs.GetInt(scene + "Completed") != 1)
+        {
+            string part = activeQuestion == null ? scene + "Puzzle" : activeQuestion;
+            Increment(part + "Mistakes");
+            PlayerPrefs.Save();
+        }
+        return ++runMistakes;
+    }
+
+    private static void Increment(string key) =>
+        PlayerPrefs.SetInt(key, PlayerPrefs.GetInt(key) + 1);
+
+    internal static bool HasTrackedMistake(string level) =>
+        PlayerPrefs.GetInt(level + "PuzzleMistakes") +
+        PlayerPrefs.GetInt(level + "QuizQuestion1Mistakes") +
+        PlayerPrefs.GetInt(level + "QuizQuestion2Mistakes") > 0;
+
 
     private static string Prefix(int stage, int level, int question) =>
         $"Stage{stage}Level{level}QuizQuestion{question + 1}";
@@ -18,10 +60,16 @@ internal static class ChemQuestQuizRecord
 
     internal static IEnumerable<string> Keys(int stage, int level)
     {
-        yield return PuzzleEnergyKey($"Stage{stage}Level{level}");
+        string scene = $"Stage{stage}Level{level}";
+        yield return PuzzleEnergyKey(scene);
+        yield return scene + "PuzzleMistakes";
+        yield return scene + "LevelRetries";
+        yield return scene + "PendingLevelRetry";
+        yield return scene + "UnifiedScore";
         for (int question = 0; question < QuestionsPerLevel; question++)
         {
             var prefix = Prefix(stage, level, question);
+            yield return prefix + "Mistakes";
             yield return prefix + "Attempts";
             yield return prefix + "Score";
             yield return prefix + "Hint";
@@ -48,6 +96,8 @@ internal static class ChemQuestQuizRecord
 
     internal static void RecordEnergyDeduction(string levelScene)
     {
+        if (runMistakes >= 2 && PlayerPrefs.GetInt(levelScene + "Completed") != 1)
+            PlayerPrefs.SetInt(levelScene + "PendingLevelRetry", 1);
         if (activeQuestion != null)
         {
             string quizKey = activeQuestion + "Energy";

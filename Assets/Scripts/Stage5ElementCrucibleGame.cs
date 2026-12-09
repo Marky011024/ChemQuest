@@ -1428,7 +1428,7 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
 
     private void WrongAttempt(string message)
     {
-        wrong++;
+        wrong = ChemQuestQuizRecord.RegisterLevelMistake();
         if(wrong==1)
         {
             int currentBowStep=Level==1?level1BowStep:Level==2?level2BowStep:level3BowStep;
@@ -1448,7 +1448,7 @@ public class Stage5ElementCrucibleGame : MonoBehaviour
     {
         completed=true;
         int points=wrong==0?100:75;
-        ChemQuestStudentProgress.SaveFirstLevelScore("Stage5Level"+Level, points);
+        points = ChemQuestStudentProgress.SaveFirstLevelScore("Stage5Level"+Level, points);
         if(Level<3)PlayerPrefs.SetInt("Stage5Level"+(Level+1)+"Unlocked",1);
         else PlayerPrefs.SetInt("Stage5Completed",1);
         PlayerPrefs.Save();

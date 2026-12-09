@@ -96,7 +96,7 @@ public class Level3IonDropZone : MonoBehaviour, IDropHandler
         }
         else
         {
-            wrongAttempts++;
+            wrongAttempts = ChemQuestQuizRecord.RegisterLevelMistake();
 
             if (wrongAttempts == 1)
             {
@@ -105,6 +105,7 @@ public class Level3IonDropZone : MonoBehaviour, IDropHandler
                     Color.yellow
                 );
 
+                ChemQuestHintPopup.Show("Calcium carbonate forms when calcium and carbonate ions combine.");
                 ResetSelection();
 
                 Debug.Log(

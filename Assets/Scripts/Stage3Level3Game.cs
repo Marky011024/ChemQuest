@@ -744,7 +744,7 @@ public class Stage3Level3Game : MonoBehaviour
     public void WrongPlacement()
     {
         if(!CanInteract)return;
-        mistakes++;
+        mistakes = ChemQuestQuizRecord.RegisterLevelMistake();
         if(mistakes==1)
         {
             ChemQuestHintPopup.Show(bowQuestionIndex>=0
@@ -811,7 +811,7 @@ public class Stage3Level3Game : MonoBehaviour
         if(feedback!=null)feedback.gameObject.SetActive(false);
         completed=true;
         int score=mistakes==0?100:75;
-        ChemQuestStudentProgress.SaveFirstLevelScore("Stage3Level3", score);
+        score = ChemQuestStudentProgress.SaveFirstLevelScore("Stage3Level3", score);
         PlayerPrefs.SetInt("Stage3Completed",1);
         PlayerPrefs.Save();
         if(scoreText!=null)scoreText.text="SCORE\n"+score.ToString("D6");

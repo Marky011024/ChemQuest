@@ -19,7 +19,6 @@ public sealed class Stage1BowLearningCheck : MonoBehaviour
     private TextMeshProUGUI[] answerLabels;
     private Action<bool> onFinished;
     private int stageLevel, questionIndex, mistakes;
-    private int wrongAnswersThisQuestion;
     private bool activeCheck;
     private Question[] lockedQuestions;
     private TMP_FontAsset fallbackFont;
@@ -86,7 +85,6 @@ public sealed class Stage1BowLearningCheck : MonoBehaviour
         onFinished=finished;
         questionIndex=0;
         mistakes=0;
-        wrongAnswersThisQuestion=0;
         // Snapshot for this attempt. Later cloud updates cannot alter an active check.
         lockedQuestions=ChemQuestBowSnapshot.TryLoad(1,stageLevel);
         EnsureUI();
@@ -299,8 +297,7 @@ public sealed class Stage1BowLearningCheck : MonoBehaviour
             ChemQuestSoundtrack.Wrong();
             mistakes++;
             if (stageLevel == 1) Level1AttemptManager.RecordFirstClearMistake();
-            wrongAnswersThisQuestion++;
-            if (wrongAnswersThisQuestion == 1)
+            if (ChemQuestQuizRecord.RegisterLevelMistake() == 1)
             {
                 tipLabel.text="";
                 ChemQuestHintPopup.Show(q.hint);
@@ -318,7 +315,6 @@ public sealed class Stage1BowLearningCheck : MonoBehaviour
             return;
         }
         ChemQuestSoundtrack.Correct();
-        wrongAnswersThisQuestion=0;
         questionIndex++;
         if(questionIndex<2)
         {

@@ -303,8 +303,8 @@ public class ChemQuestCertificate : MonoBehaviour
             BuildModuleTranscript(table.transform, navy, ink, cream);
             return;
         }
-        string[] headings={"LEVEL","POST-LAB QUIZ SCORE","ATTEMPTS / RETRIES","RESULT"};
-        string[] fields={"Level","Score","Retries","Result"};
+        string[] headings={"LEVEL","LEVEL SCORE","PUZZLE WRONG","Q1 WRONG","Q2 WRONG","LEVEL RETRIES","RESULT"};
+        string[] fields={"Level","Score","Puzzle","Q1","Q2","Retries","Result"};
         const float width = 930f;
         var panel = Image(table.transform, "TablePanel0", Vector2.zero,
             new Vector2(width, 161), cream);
@@ -312,10 +312,10 @@ public class ChemQuestCertificate : MonoBehaviour
         var header = Image(panel.transform, "Header", new Vector2(0, 68),
             new Vector2(width - 5, 24), navy);
         header.raycastTarget = false;
-        float[] columns = {-344f, -114f, 114f, 344f};
+        float[] columns = {-390f, -260f, -124f, 0f, 113f, 241f, 377f};
         for (int i = 0; i < headings.Length; i++)
             Txt(header.transform, "Heading" + i, headings[i], 17,
-                new Vector2(columns[i], 0), new Vector2(225, 23), Color.white);
+                new Vector2(columns[i], 0), new Vector2(125, 23), Color.white);
 
         for (int level = 1; level <= 3; level++)
         {
@@ -325,10 +325,10 @@ public class ChemQuestCertificate : MonoBehaviour
                     new Vector2(width - 4, 36), new Color32(248, 239, 215, 255)).raycastTarget = false;
             string id = "S" + certificateStage + "L" + level;
             Txt(panel.transform, id + "Level", "Level " + level, 17,
-                new Vector2(columns[0], y), new Vector2(225, 36), ink);
+                new Vector2(columns[0], y), new Vector2(125, 36), ink);
             for (int i = 1; i < headings.Length; i++)
                 Txt(panel.transform, id + fields[i], "--", 17,
-                    new Vector2(columns[i], y), new Vector2(225, 36), i == 1 ? aqua : ink);
+                    new Vector2(columns[i], y), new Vector2(125, 36), i == 1 ? aqua : ink);
         }
         table.transform.SetAsLastSibling();
     }
@@ -340,7 +340,7 @@ public class ChemQuestCertificate : MonoBehaviour
             new Vector2(980, 26), navy);
         header.raycastTarget = false;
 
-        string[] labels = {"MODULE", "LAB STATUS", "QUIZ SCORE", "ATTEMPTS / RETRIES",
+        string[] labels = {"MODULE", "LAB STATUS", "LEVEL SCORE", "WRONG / RETRIES",
             "HINT USED", "QUIZ ENERGY LOST", "PUZZLE ENERGY LOST", "RESULT"};
         float[] widths = {75f, 108f, 105f, 160f, 90f, 146f, 160f, 136f};
         float left = -490f;
@@ -370,45 +370,48 @@ public class ChemQuestCertificate : MonoBehaviour
         var panel = Find("CertificatePerformanceTable")?.Find("TablePanel0");
         if (panel == null) return;
 
-        const int questionsPerModule = 3 * ChemQuestQuizRecord.QuestionsPerLevel;
         int overallPoints = 0;
         bool allScoresRecorded = true;
         for (int stage = 1; stage <= 5; stage++)
         {
-            int points = 0, answered = 0, attempts = 0, retries = 0, energy = 0, puzzleEnergy = 0;
+            int points = 0, scoredLevels = 0, mistakes = 0, retries = 0, quizEnergy = 0, puzzleEnergy = 0;
+            bool hint = false, hasFullTracking = true;
             for (int level = 1; level <= 3; level++)
-                puzzleEnergy += ChemQuestQuizRecord.ReadPuzzleEnergy(stage, level);
-            bool hint = false;
-            for (int level = 1; level <= 3; level++)
-            for (int question = 0; question < ChemQuestQuizRecord.QuestionsPerLevel; question++)
             {
-                if (ChemQuestQuizRecord.Read(stage, level, question, out int score,
-                    out int questionAttempts, out bool usedHint, out int energyLost))
+                string prefix = $"Stage{stage}Level{level}";
+                if (PlayerPrefs.HasKey(prefix + "Score"))
                 {
-                    answered++;
-                    points += score;
+                    points += SavedScore(stage, level);
+                    scoredLevels++;
                 }
-                attempts += questionAttempts;
-                retries += Mathf.Max(0, questionAttempts - 1);
-                hint |= usedHint;
-                energy += energyLost;
+
+                hasFullTracking &= PlayerPrefs.GetInt(prefix + "UnifiedScore") == 1;
+                mistakes += PlayerPrefs.GetInt(prefix + "PuzzleMistakes") +
+                    PlayerPrefs.GetInt(prefix + "QuizQuestion1Mistakes") +
+                    PlayerPrefs.GetInt(prefix + "QuizQuestion2Mistakes");
+                retries += PlayerPrefs.GetInt(prefix + "LevelRetries");
+                puzzleEnergy += ChemQuestQuizRecord.ReadPuzzleEnergy(stage, level);
+                for (int question = 0; question < ChemQuestQuizRecord.QuestionsPerLevel; question++)
+                {
+                    ChemQuestQuizRecord.Read(stage, level, question, out _, out _, out bool usedHint, out int energyLost);
+                    hint |= usedHint;
+                    quizEnergy += energyLost;
+                }
             }
-            bool hasModuleScore = answered == questionsPerModule;
+
             bool completed = ChemQuestStudentProgress.IsStageComplete(stage);
-            allScoresRecorded &= hasModuleScore;
+            allScoresRecorded &= scoredLevels == 3;
             overallPoints += points;
             SetModuleCell(panel, stage, 1, completed ? "Completed" : "Incomplete");
-            SetModuleCell(panel, stage, 2, hasModuleScore ? (points / (float)questionsPerModule).ToString("0.0") + "%" : "--");
-            SetModuleCell(panel, stage, 3, attempts > 0 ? $"{attempts} / {retries}" : "--");
-            SetModuleCell(panel, stage, 4, hint ? "Yes" : hasModuleScore ? "No" : "--");
-            SetModuleCell(panel, stage, 5, hasModuleScore || energy > 0 ? energy.ToString() : "--");
+            SetModuleCell(panel, stage, 2, scoredLevels == 3 ? (points / 3f).ToString("0.0") + "%" : "--");
+            SetModuleCell(panel, stage, 3, hasFullTracking ? $"{mistakes} / {retries}" : "--");
+            SetModuleCell(panel, stage, 4, hint || mistakes > 0 ? "Yes" : hasFullTracking ? "No" : "--");
+            SetModuleCell(panel, stage, 5, quizEnergy.ToString());
             SetModuleCell(panel, stage, 6, puzzleEnergy.ToString());
-            SetModuleCell(panel, stage, 7, hasModuleScore ? "Quiz complete" :
-                completed ? "Stage complete" : "In progress");
+            SetModuleCell(panel, stage, 7, completed ? "Stage complete" : "In progress");
         }
-        Set("Score", allScoresRecorded
-            ? (overallPoints / (5f * questionsPerModule)).ToString("0.0") + "%\nACCURACY"
-            : "5 / 5\nMODULES");
+        Set("Score", allScoresRecorded ? (overallPoints / 15f).ToString("0.0") + "%\nLEVEL SCORE" :
+            "5 / 5\nMODULES");
     }
 
     private static void SetModuleCell(Transform panel, int stage, int column, string value)
@@ -437,34 +440,30 @@ public class ChemQuestCertificate : MonoBehaviour
         var table = Find("CertificatePerformanceTable");
         if (table == null) return;
 
-        int stagePoints = 0;
-        bool stageQuizComplete = true;
+        int stagePoints = 0, scoredLevels = 0;
         for (int level = 1; level <= 3; level++)
         {
-            int points = 0, attempts = 0, retries = 0, answered = 0;
-            for (int question = 0; question < ChemQuestQuizRecord.QuestionsPerLevel; question++)
-            {
-                if (ChemQuestQuizRecord.Read(certificateStage, level, question,
-                    out int score, out int questionAttempts, out _, out _))
-                {
-                    answered++;
-                    points += score;
-                }
-                attempts += questionAttempts;
-                retries += Mathf.Max(0, questionAttempts - 1);
-            }
-            bool complete = answered == ChemQuestQuizRecord.QuestionsPerLevel;
-            stageQuizComplete &= complete;
-            stagePoints += points;
             string id = $"S{certificateStage}L{level}";
-            SetTableText(table, id + "Score", complete
-                ? (points / (float)ChemQuestQuizRecord.QuestionsPerLevel).ToString("0.0") + "%" : "--");
-            SetTableText(table, id + "Retries", attempts > 0 ? $"{attempts} / {retries}" : "--");
-            SetTableText(table, id + "Result", complete ? "Quiz complete" : attempts > 0 ? "Quiz incomplete" : "--");
+            string prefix = $"Stage{certificateStage}Level{level}";
+            bool completed = PlayerPrefs.GetInt(prefix + "Completed") == 1;
+            bool hasScore = completed && PlayerPrefs.HasKey(prefix + "Score");
+            bool tracked = PlayerPrefs.GetInt(prefix + "UnifiedScore") == 1;
+            int score = SavedScore(certificateStage, level);
+            if (hasScore)
+            {
+                stagePoints += score;
+                scoredLevels++;
+            }
+
+            SetTableText(table, id + "Score", hasScore ? score + "%" : "--");
+            SetTableText(table, id + "Puzzle", tracked ? PlayerPrefs.GetInt(prefix + "PuzzleMistakes").ToString() : "--");
+            SetTableText(table, id + "Q1", tracked ? PlayerPrefs.GetInt(prefix + "QuizQuestion1Mistakes").ToString() : "--");
+            SetTableText(table, id + "Q2", tracked ? PlayerPrefs.GetInt(prefix + "QuizQuestion2Mistakes").ToString() : "--");
+            SetTableText(table, id + "Retries", tracked ? PlayerPrefs.GetInt(prefix + "LevelRetries").ToString() : "--");
+            SetTableText(table, id + "Result", completed ? "Level complete" : "--");
         }
-        Set("Score", stageQuizComplete
-            ? (stagePoints / (3f * ChemQuestQuizRecord.QuestionsPerLevel)).ToString("0.0") + "%\nQUIZ SCORE"
-            : "STAGE\nCOMPLETE");
+        Set("Score", scoredLevels == 3 ? (stagePoints / 3f).ToString("0.0") + "%\nLEVEL SCORE" :
+            "STAGE\nCOMPLETE");
     }
     private static void SetTableText(Transform table, string name, string value)
     {
@@ -665,7 +664,7 @@ public class ChemQuestCertificate : MonoBehaviour
         Set("DocumentTitle", "Certificate of Chemical Mastery");
         Set("Achievement", "For successfully completing all 15 levels across five chemistry stages.");
         Set("Stages", "PRE-TEST  --/15     |     POST-TEST  --/15");
-        Set("Score", "--\nACCURACY");
+        Set("Score", "--\nLEVEL SCORE");
         Set("CertificateMetadata", "ISSUED: --    |    ID: --");
     }
 #endif
@@ -857,7 +856,7 @@ public class ChemQuestCertificate : MonoBehaviour
                 PlayerPrefs.GetString("StudentSection"));
             Set("Achievement", stageTitle);
             Set("Stages", "3-LEVEL QUIZ TRANSCRIPT");
-            Set("CertificateMetadata", "-- = QUIZ DATA NOT RECORDED");
+            Set("CertificateMetadata", "-- = DATA NOT RECORDED");
             SetPerformanceTableVisible(true);
             PopulateStageQuizTable();
             return;
@@ -903,7 +902,7 @@ public class ChemQuestCertificate : MonoBehaviour
         PopulateModuleTranscript();
         Set("CertificateMetadata","ISSUED: "+PlayerPrefs.GetString(IssuedAtKey)+
             "    |    ID: "+PlayerPrefs.GetString(CodeKey)+
-            "    |    -- = QUIZ DATA NOT RECORDED");
+            "    |    -- = DATA NOT RECORDED");
     }
     private IEnumerator Export(bool pdf)
     {

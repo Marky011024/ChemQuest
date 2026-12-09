@@ -95,7 +95,7 @@ public class Level3CrystalGridChecker : MonoBehaviour
             return;
         }
 
-        wrongAttempts++;
+        wrongAttempts = ChemQuestQuizRecord.RegisterLevelMistake();
 
         if (wrongAttempts == 1)
         {

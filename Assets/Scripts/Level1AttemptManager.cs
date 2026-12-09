@@ -84,7 +84,7 @@ public class Level1AttemptManager : MonoBehaviour
             return;
         }
 
-        mistakeCount++;
+        mistakeCount = ChemQuestQuizRecord.RegisterLevelMistake();
         RecordFirstClearMistake();
 
         Debug.Log(

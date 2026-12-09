@@ -62,7 +62,7 @@ public class Level1ScoreManager : MonoBehaviour
                 PlayerPrefs.GetInt("Stage1Level1RetryCount") > 0));
         score = hadMistake ? 75 : 100;
 
-        ChemQuestStudentProgress.SaveFirstLevelScore("Stage1Level1", score);
+        score = ChemQuestStudentProgress.SaveFirstLevelScore("Stage1Level1", score);
         UpdateScoreDisplay();
 
         PlayerPrefs.Save();
