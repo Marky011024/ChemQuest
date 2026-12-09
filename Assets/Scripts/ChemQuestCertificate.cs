@@ -352,7 +352,7 @@ public class ChemQuestCertificate : MonoBehaviour
             float width = widths[column];
             float x = left + width / 2;
             Txt(header.transform, "Heading" + column, labels[column], 15,
-                new Vector2(x, 0), new Vector2(width, 26), Color.white);
+                new Vector2(x, 0), new Vector2(width - 10, 26), Color.white);
             left += width;
             for (int stage = 1; stage <= 5; stage++)
             {
@@ -370,6 +370,9 @@ public class ChemQuestCertificate : MonoBehaviour
 
     private void PopulateModuleTranscript()
     {
+        var panel = Find("CertificatePerformanceTable")?.Find("TablePanel0");
+        if (panel == null) return;
+
         const int questionsPerModule = 3 * ChemQuestQuizRecord.QuestionsPerLevel;
         int overallPoints = 0;
         bool allScoresRecorded = true;
@@ -397,18 +400,24 @@ public class ChemQuestCertificate : MonoBehaviour
             bool completed = ChemQuestStudentProgress.IsStageComplete(stage);
             allScoresRecorded &= hasModuleScore;
             overallPoints += points;
-            Set($"Module{stage}Column1", completed ? "Completed" : "Incomplete");
-            Set($"Module{stage}Column2", hasModuleScore ? (points / (float)questionsPerModule).ToString("0.0") + "%" : "--");
-            Set($"Module{stage}Column3", attempts > 0 ? $"{attempts} / {retries}" : "--");
-            Set($"Module{stage}Column4", hint ? "Yes" : hasModuleScore ? "No" : "--");
-            Set($"Module{stage}Column5", hasModuleScore || energy > 0 ? energy.ToString() : "--");
-            Set($"Module{stage}Column6", puzzleEnergy.ToString());
-            Set($"Module{stage}Column7", hasModuleScore ? "Quiz complete" :
+            SetModuleCell(panel, stage, 1, completed ? "Completed" : "Incomplete");
+            SetModuleCell(panel, stage, 2, hasModuleScore ? (points / (float)questionsPerModule).ToString("0.0") + "%" : "--");
+            SetModuleCell(panel, stage, 3, attempts > 0 ? $"{attempts} / {retries}" : "--");
+            SetModuleCell(panel, stage, 4, hint ? "Yes" : hasModuleScore ? "No" : "--");
+            SetModuleCell(panel, stage, 5, hasModuleScore || energy > 0 ? energy.ToString() : "--");
+            SetModuleCell(panel, stage, 6, puzzleEnergy.ToString());
+            SetModuleCell(panel, stage, 7, hasModuleScore ? "Quiz complete" :
                 completed ? "Stage complete" : "In progress");
         }
         Set("Score", allScoresRecorded
             ? (overallPoints / (5f * questionsPerModule)).ToString("0.0") + "%\nACCURACY"
             : "5 / 5\nMODULES");
+    }
+
+    private static void SetModuleCell(Transform panel, int stage, int column, string value)
+    {
+        var label = panel.Find($"Module{stage}Column{column}")?.GetComponent<TMP_Text>();
+        if (label != null) label.text = value;
     }
 
     private void SetPerformanceTableVisible(bool visible)
@@ -647,6 +656,23 @@ public class ChemQuestCertificate : MonoBehaviour
         var text=Find(name)?.GetComponent<TMP_Text>();
         if(text!=null)text.text=value;
     }
+#if UNITY_EDITOR
+    public void PreviewFinalCertificate()
+    {
+        page = Find("CertificatePage");
+        if (page == null) return;
+
+        SetLockedVisuals(false, 0);
+        ApplyIvoryCertificateDesign();
+        SetPerformanceTableVisible(true);
+        Set("DocumentTitle", "Certificate of Chemical Mastery");
+        Set("Achievement", "For successfully completing all 15 levels across five chemistry stages.");
+        Set("Stages", "PRE-TEST  --/15     |     POST-TEST  --/15");
+        Set("Score", "--\nACCURACY");
+        Set("CertificateMetadata", "ISSUED: --    |    ID: --");
+    }
+#endif
+
     private void ApplyIvoryCertificateDesign(bool locked = false)
     {
         var ink = new Color32(12, 28, 57, 255);
@@ -664,6 +690,22 @@ public class ChemQuestCertificate : MonoBehaviour
         Find("Stages")?.gameObject.SetActive(mastery && !locked);
         Find("IvoryPaper").GetComponent<Image>().color = paper;
         Find("GoldBorder").GetComponent<Image>().color = amber;
+        for (int row = 1; row <= 5; row++)
+            Find("TranscriptRow" + row)?.gameObject.SetActive(false);
+
+        var previous = page.Find("IvoryCertificateDecoration");
+        if (previous != null)
+        {
+            if (Application.isPlaying)
+            {
+                previous.gameObject.SetActive(false);
+                previous.name = "UnusedCertificateDecoration";
+                Destroy(previous.gameObject);
+            }
+            else
+                DestroyImmediate(previous.gameObject);
+        }
+
         var decoration = Image(page, "IvoryCertificateDecoration", Vector2.zero, Vector2.zero, Color.clear);
         decoration.raycastTarget = false;
         var border = Image(decoration.transform, "InnerGoldBorder", Vector2.zero,
@@ -693,33 +735,46 @@ public class ChemQuestCertificate : MonoBehaviour
 
         Image(decoration.transform, "RecipientRule", new Vector2(-218, -5),
             new Vector2(490, 2), Gold).raycastTarget = false;
-        float sealY = mastery ? 54f : 36f;
-        var seal = Image(decoration.transform, "GoldScoreSeal", new Vector2(340, sealY),
-            new Vector2(182, 182), Color.white);
-        seal.raycastTarget = false;
-        const int size = 192;
-        stageSealTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        var pixels = new Color32[size * size];
-        var center = Vector2.one * (size - 1) * .5f;
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
+        if (mastery)
         {
-            var offset = new Vector2(x, y) - center;
-            float radius = offset.magnitude;
-            float edge = 90f + 3f * Mathf.Cos(20f * Mathf.Atan2(offset.y, offset.x));
-            Color32 color = radius < 83f && radius > 79f ? amber : Gold;
-            if (radius < 77f) color = new Color32(253, 222, 142, 255);
-            color.a = (byte)Mathf.Clamp(Mathf.RoundToInt((edge - radius) * 255f), 0, 255);
-            pixels[y * size + x] = color;
+            var scoreFrame = Image(decoration.transform, "MasteryScoreFrame", new Vector2(340, 41),
+                new Vector2(176, 124), amber);
+            scoreFrame.raycastTarget = false;
+            Image(scoreFrame.transform, "Paper", Vector2.zero, new Vector2(170, 118), paper).raycastTarget = false;
+            PositionText("Score", new Vector2(340, 24), new Vector2(151, 77), 22, ink);
+            Txt(scoreFrame.transform, "ScoreSealMark", "MASTERY", 18,
+                new Vector2(0, 36), new Vector2(112, 30), amber);
         }
-        stageSealTexture.SetPixels32(pixels);
-        stageSealTexture.Apply(false, true);
-        stageSealSprite = Sprite.Create(stageSealTexture, new Rect(0, 0, size, size),
-            Vector2.one * .5f);
-        seal.sprite = stageSealSprite;
-        PositionText("Score", new Vector2(340, sealY - 12), new Vector2(151, 86), 22, ink);
-        Txt(page, "ScoreSealMark", mastery ? "MASTERY" : "CQ", mastery ? 18 : 24,
-            new Vector2(340, sealY + 43), new Vector2(112, 34), amber);
+        else
+        {
+            const float sealY = 36f;
+            var seal = Image(decoration.transform, "GoldScoreSeal", new Vector2(340, sealY),
+                new Vector2(182, 182), Color.white);
+            seal.raycastTarget = false;
+            const int size = 192;
+            stageSealTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            var center = Vector2.one * (size - 1) * .5f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var offset = new Vector2(x, y) - center;
+                float radius = offset.magnitude;
+                float edge = 90f + 3f * Mathf.Cos(20f * Mathf.Atan2(offset.y, offset.x));
+                Color32 color = radius < 83f && radius > 79f ? amber : Gold;
+                if (radius < 77f) color = new Color32(253, 222, 142, 255);
+                color.a = (byte)Mathf.Clamp(Mathf.RoundToInt((edge - radius) * 255f), 0, 255);
+                pixels[y * size + x] = color;
+            }
+            stageSealTexture.SetPixels32(pixels);
+            stageSealTexture.Apply(false, true);
+            stageSealSprite = Sprite.Create(stageSealTexture, new Rect(0, 0, size, size),
+                Vector2.one * .5f);
+            seal.sprite = stageSealSprite;
+            PositionText("Score", new Vector2(340, sealY - 12), new Vector2(151, 86), 22, ink);
+            Txt(decoration.transform, "ScoreSealMark", "CQ", 24,
+                new Vector2(340, sealY + 43), new Vector2(112, 34), amber);
+        }
         if (mastery)
         {
             PositionText("Stages", new Vector2(0, -48), new Vector2(960, 24), 16, ink);

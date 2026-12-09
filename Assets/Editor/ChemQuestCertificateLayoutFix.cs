@@ -30,6 +30,7 @@ public static class ChemQuestCertificateLayoutFix
             var previous = controller.transform.Find(tablePath);
             if (previous != null) Undo.DestroyObjectImmediate(previous.gameObject);
             controller.EnsurePerformanceTable();
+            controller.PreviewFinalCertificate();
 
             var table = controller.transform.Find(tablePath);
             if (table == null) return;
@@ -76,6 +77,7 @@ public static class ChemQuestCertificateLayoutFix
         controller.ApplyGameCertificateDesign();
         controller.EnsurePerformanceTable();
         controller.EnsureLockedUI();
+        controller.PreviewFinalCertificate();
         var assessment = controller.GetComponent<ChemQuestAssessmentGate>();
         if (assessment == null) assessment = controller.gameObject.AddComponent<ChemQuestAssessmentGate>();
         assessment.BuildResultsTemplate();
