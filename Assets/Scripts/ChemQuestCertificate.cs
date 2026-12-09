@@ -15,9 +15,12 @@ using TMPro;
 // actual fifteen completed-level keys; no demo/pretend achievements.
 public class ChemQuestCertificate : MonoBehaviour
 {
-    private const float FinalTableCenterY = -108f;
-    private const float FinalTableRowHeight = 17.5f;
-    private const float FinalTableHeaderHeight = 24f;
+    private const float AwardCenterX = -334f;
+    private const float FinalTableCenterX = 170f;
+    private const float FinalTableCenterY = -15f;
+    private const float FinalTableWidth = 660f;
+    private const float FinalTableRowHeight = 27f;
+    private const float FinalTableHeaderHeight = 34f;
     private const float FinalTableHeight = 15 * FinalTableRowHeight + FinalTableHeaderHeight;
     private const string IssuedAtKey="ChemQuestCertificateIssuedUtc";
     private const string CodeKey="ChemQuestCertificateId";
@@ -304,8 +307,8 @@ public class ChemQuestCertificate : MonoBehaviour
         rt.sizeDelta=new Vector2(1010,161);
         if (certificateStage == 0)
         {
-            rt.anchoredPosition = new Vector2(0, FinalTableCenterY);
-            rt.sizeDelta = new Vector2(1000, FinalTableHeight);
+            rt.anchoredPosition = new Vector2(FinalTableCenterX, FinalTableCenterY);
+            rt.sizeDelta = new Vector2(FinalTableWidth, FinalTableHeight);
             BuildFinalLevelTranscript(table.transform, navy, ink, cream);
             return;
         }
@@ -340,7 +343,12 @@ public class ChemQuestCertificate : MonoBehaviour
     }
     private void BuildFinalLevelTranscript(Transform table, Color navy, Color ink, Color paper)
     {
-        const float tableWidth = 1000;
+        const float tableWidth = FinalTableWidth;
+        var title = Txt(table, "LevelTranscriptTitle", "Level Transcript", 37,
+            new Vector2(0, FinalTableHeight / 2 + 31), new Vector2(tableWidth, 45), ink);
+        title.fontStyle = FontStyles.Bold;
+        Image(table, "TranscriptRule", new Vector2(0, FinalTableHeight / 2 + 7),
+            new Vector2(400, 2), Gold).raycastTarget = false;
         const float rowHeight = FinalTableRowHeight;
         var panel = Image(table, "TablePanel0", Vector2.zero, new Vector2(tableWidth, FinalTableHeight), paper);
         panel.raycastTarget = false;
@@ -348,11 +356,11 @@ public class ChemQuestCertificate : MonoBehaviour
             new Vector2(tableWidth, FinalTableHeaderHeight), navy);
         header.raycastTarget = false;
 
-        string[] labels = { "Level", "Final Score", "Puzzle Mistakes", "Q1 Mistakes",
-            "Q2 Mistakes", "Level Retries", "Quiz Energy Lost", "Puzzle Energy Lost", "Hint" };
+        string[] labels = { "Level", "Score", "Puzzle\nMistakes", "Q1\nMistakes",
+            "Q2\nMistakes", "Level\nRetries", "Quiz Energy\nLost", "Puzzle Energy\nLost", "Hint" };
         string[] headers = { "LevelHeader", "FinalScoreHeader", "PuzzleMistakesHeader", "Q1MistakesHeader",
             "Q2MistakesHeader", "LevelRetriesHeader", "QuizEnergyLostHeader", "PuzzleEnergyLostHeader", "HintHeader" };
-        float[] widths = { 153, 104, 136, 105, 105, 115, 117, 120, 45 };
+        float[] widths = { 65, 62, 80, 62, 62, 70, 105, 105, 49 };
         var centers = new float[widths.Length];
         float left = -tableWidth / 2f;
         for (int column = 0; column < labels.Length; column++)
@@ -378,9 +386,13 @@ public class ChemQuestCertificate : MonoBehaviour
                 Image(row.transform, "RowStripe", Vector2.zero, rect.sizeDelta,
                     new Color32(248, 239, 215, 255)).raycastTarget = false;
 
+            if (level == 1 && stage > 1)
+                Image(row.transform, "StageSeparator", new Vector2(0, rowHeight / 2),
+                    new Vector2(tableWidth, 2), Gold).raycastTarget = false;
+
             for (int column = 0; column < labels.Length; column++)
             {
-                string value = column == 0 ? $"Stage {stage} – Level {level}" : "--";
+                string value = column == 0 ? $"S{stage}–L{level}" : "--";
                 Txt(row.transform, "Column" + column, value, 17,
                     new Vector2(centers[column], 0), new Vector2(widths[column] - 6, rowHeight), ink);
             }
@@ -692,9 +704,9 @@ public class ChemQuestCertificate : MonoBehaviour
         SetLockedVisuals(false, 0);
         ApplyIvoryCertificateDesign();
         SetPerformanceTableVisible(true);
-        Set("DocumentTitle", "Certificate of Chemical Mastery");
+        Set("DocumentTitle", "Certificate of\nChemical Mastery");
         Set("Achievement", "For successfully completing all 15 levels across five chemistry stages.");
-        Set("Stages", "PRE-TEST  --/15     |     POST-TEST  --/15");
+        Set("Stages", "PRE-TEST  --/15   |   POST-TEST  --/15");
         Set("Score", "--");
         Set("CertificateMetadata", "ISSUED: --    |    ID: --");
     }
@@ -744,10 +756,14 @@ public class ChemQuestCertificate : MonoBehaviour
         // Keep the background decoration behind the live TextMeshPro fields.
         decoration.transform.SetSiblingIndex(Find("IvoryPaper").GetSiblingIndex() + 1);
 
-        bool compactHeader = mastery && !locked;
-        PositionText("Brand", new Vector2(0, compactHeader ? 251 : 233), new Vector2(800, 40), 26, ink);
-        PositionText("DocumentTitle", new Vector2(0, compactHeader ? 213 : 183), new Vector2(1000, compactHeader ? 54 : 64), 40, ink);
-        PositionText("Achievement", new Vector2(0, compactHeader ? 174 : 128), new Vector2(950, compactHeader ? 32 : 42), compactHeader ? 21 : 25, amber);
+        bool splitLayout = mastery && !locked;
+        float headerX = splitLayout ? AwardCenterX : 0;
+        PositionText("Brand", new Vector2(headerX, splitLayout ? 236 : 233),
+            new Vector2(splitLayout ? 310 : 800, 36), 26, ink);
+        PositionText("DocumentTitle", new Vector2(headerX, splitLayout ? 174 : 183),
+            new Vector2(splitLayout ? 310 : 1000, splitLayout ? 80 : 64), splitLayout ? 33 : 40, ink);
+        PositionText("Achievement", new Vector2(headerX, splitLayout ? 108 : 128),
+            new Vector2(splitLayout ? 302 : 950, 42), splitLayout ? 17 : 25, amber);
         if (locked)
         {
             var progressFill = Find("LockedProgressFill")?.GetComponent<Image>();
@@ -755,27 +771,33 @@ public class ChemQuestCertificate : MonoBehaviour
             return;
         }
 
-        PositionText("RecipientLabel", new Vector2(-218, mastery ? 143 : 71), new Vector2(490, mastery ? 27 : 30), 20, ink);
-        PositionText("RecipientName", new Vector2(-218, mastery ? 111 : 25), new Vector2(490, mastery ? 45 : 58), mastery ? 36 : 43, ink);
-        PositionText("Identity", new Vector2(-218, mastery ? 75 : -24), new Vector2(490, mastery ? 26 : 34), 20, ink);
+        float recipientX = mastery ? AwardCenterX : -218;
+        float recipientWidth = mastery ? 308 : 490;
+        PositionText("RecipientLabel", new Vector2(recipientX, mastery ? 63 : 71),
+            new Vector2(recipientWidth, 26), 20, ink);
+        PositionText("RecipientName", new Vector2(recipientX, mastery ? 29 : 25),
+            new Vector2(recipientWidth, mastery ? 44 : 58), mastery ? 35 : 43, ink);
+        PositionText("Identity", new Vector2(recipientX, mastery ? -20 : -24),
+            new Vector2(recipientWidth, 34), mastery ? 17 : 20, ink);
         foreach (string name in new[] { "RecipientLabel", "RecipientName", "Identity" })
-            Find(name).GetComponent<TMP_Text>().alignment = TextAlignmentOptions.MidlineLeft;
+            Find(name).GetComponent<TMP_Text>().alignment = mastery ? TextAlignmentOptions.Center : TextAlignmentOptions.MidlineLeft;
 
-        Image(decoration.transform, "RecipientRule", new Vector2(-218, mastery ? 90 : -5),
-            new Vector2(490, 2), Gold).raycastTarget = false;
-        float sealY = mastery ? 105f : 36f;
+        Image(decoration.transform, "RecipientRule", new Vector2(recipientX, mastery ? 4 : -5),
+            new Vector2(recipientWidth, 2), Gold).raycastTarget = false;
+        float sealX = mastery ? AwardCenterX : 340f;
+        float sealY = mastery ? -111f : 36f;
         var sealObject = new GameObject("GoldScoreSeal", typeof(RectTransform), typeof(RawImage));
         sealObject.transform.SetParent(decoration.transform, false);
         var seal = sealObject.GetComponent<RawImage>();
-        seal.rectTransform.anchoredPosition = new Vector2(340, sealY);
-        seal.rectTransform.sizeDelta = Vector2.one * (mastery ? 118f : 182f);
+        seal.rectTransform.anchoredPosition = new Vector2(sealX, sealY);
+        seal.rectTransform.sizeDelta = Vector2.one * (mastery ? 132f : 182f);
         seal.texture = GetCertificateSeal();
         seal.raycastTarget = false;
         if (mastery)
         {
-            PositionText("Score", new Vector2(340, sealY + 12), new Vector2(96, 43), 36, ink);
+            PositionText("Score", new Vector2(sealX, sealY + 12), new Vector2(96, 43), 36, ink);
             Txt(decoration.transform, "MasteryGradeRemark", "", 16,
-                new Vector2(340, sealY - 20), new Vector2(98, 34), ink);
+                new Vector2(sealX, sealY - 20), new Vector2(98, 34), ink);
         }
         else
         {
@@ -785,11 +807,16 @@ public class ChemQuestCertificate : MonoBehaviour
         }
         if (mastery)
         {
-            PositionText("Stages", new Vector2(0, 50), new Vector2(960, 24), 16, ink);
+            Image(decoration.transform, "AwardTranscriptDivider", new Vector2(-171, 7),
+                new Vector2(2, 505), Gold).raycastTarget = false;
+            var assessmentStrip = Image(decoration.transform, "AssessmentStrip",
+                new Vector2(AwardCenterX, -211), new Vector2(302, 46), new Color32(8, 40, 66, 255));
+            assessmentStrip.raycastTarget = false;
+            PositionText("Stages", new Vector2(AwardCenterX, -211), new Vector2(290, 42), 17, Color.white);
             var table = Find("CertificatePerformanceTable");
             if (table != null)
             {
-                table.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, FinalTableCenterY);
+                table.GetComponent<RectTransform>().anchoredPosition = new Vector2(FinalTableCenterX, FinalTableCenterY);
                 foreach (var image in table.GetComponentsInChildren<Image>(true))
                 {
                     if (image.name.StartsWith("TablePanel", StringComparison.Ordinal))
@@ -929,7 +956,7 @@ public class ChemQuestCertificate : MonoBehaviour
             return;
         }
         ApplyIvoryCertificateDesign();
-        Set("DocumentTitle","Certificate of Chemical Mastery");
+        Set("DocumentTitle","Certificate of\nChemical Mastery");
         Set("RecipientLabel","Presented to");
         Set("Achievement","For successfully completing all 15 levels across five chemistry stages.");
         Set("RecipientName",PlayerPrefs.GetString("StudentName","STUDENT"));
@@ -937,8 +964,7 @@ public class ChemQuestCertificate : MonoBehaviour
             "  •  "+PlayerPrefs.GetString("StudentSection",""));
         int pre=PlayerPrefs.GetInt(ChemQuestAssessmentGate.PreScore,0);
         int post=PlayerPrefs.GetInt(ChemQuestAssessmentGate.PostScore,0);
-        Set("Stages","PRE-TEST  "+pre+"/15 ("+(pre*100f/15f).ToString("0")+"%)"+
-            "     |     POST-TEST  "+post+"/15 ("+(post*100f/15f).ToString("0")+"%)");
+        Set("Stages", $"PRE-TEST {pre}/15   |   POST-TEST {post}/15");
         SetPerformanceTableVisible(true);
         PopulateFinalLevelTranscript();
         Set("CertificateMetadata","ISSUED: "+PlayerPrefs.GetString(IssuedAtKey)+
