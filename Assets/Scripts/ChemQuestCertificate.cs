@@ -83,9 +83,7 @@ public class ChemQuestCertificate : MonoBehaviour
         if (certificateStage != 0) return;
         // Once all 15 levels are complete, the final BOW/games are finished.
         // Present the separate unassisted post-test before awarding/exporting.
-        var assessment=GetComponent<ChemQuestAssessmentGate>();
-        if(assessment==null)assessment=gameObject.AddComponent<ChemQuestAssessmentGate>();
-        assessment.OpenPostIfEligible();
+        GetAssessmentGate().OpenPostIfEligible();
     }
     public void BuildEditableUI()
     {
@@ -813,6 +811,37 @@ public class ChemQuestCertificate : MonoBehaviour
         else DestroyImmediate(fallbackSealTexture);
     }
 
+    private ChemQuestAssessmentGate GetAssessmentGate()
+    {
+        var assessment = GetComponent<ChemQuestAssessmentGate>();
+        return assessment != null ? assessment : gameObject.AddComponent<ChemQuestAssessmentGate>();
+    }
+
+    private void ShowAssessmentAction()
+    {
+        bool hasProfile = ChemQuestAssessmentGate.HasProfile();
+        bool needsPre = !ChemQuestAssessmentGate.PreCompleted;
+        string label = !hasProfile ? "COMPLETE PROFILE" : needsPre ? "TAKE PRE-TEST" : "TAKE POST-TEST";
+        string message = !hasProfile ? "Enter your name, school, and section to continue." :
+            needsPre ? "Your pre-test is missing. Complete it to continue to the post-test." :
+                "Your post-test is ready. Submit it to unlock the certificate.";
+        Set("Achievement", "You completed all 15 chemistry puzzle levels.");
+        Set("LockedGuidance", message);
+        PositionText("LockedGuidance", new Vector2(0, -199), new Vector2(950, 32),
+            18, new Color32(29, 62, 91, 255));
+        Btn(page, "CertificateAssessmentAction", label, new Vector2(0, -245),
+            new Vector2(320, 46), Blue);
+        BindButton("CertificateAssessmentAction", () =>
+        {
+            if (!ChemQuestAssessmentGate.HasProfile())
+                SceneManager.LoadScene("StudentProfile");
+            else if (!ChemQuestAssessmentGate.PreCompleted)
+                GetAssessmentGate().OpenPreIfNeeded();
+            else
+                GetAssessmentGate().OpenPostIfEligible();
+        });
+    }
+
     private void Refresh()
     {
         if (certificateStage != 0)
@@ -855,6 +884,8 @@ public class ChemQuestCertificate : MonoBehaviour
             if(status!=null)status.text="Certificate not yet available.";
             var p=Find("ExportPNG")?.GetComponent<Button>();if(p!=null)p.interactable=false;
             p=Find("ExportPDF")?.GetComponent<Button>();if(p!=null)p.interactable=false;
+            if (AllLevelsComplete() && (!hasAssessments || !ChemQuestAssessmentGate.HasProfile()))
+                ShowAssessmentAction();
             return;
         }
         ApplyIvoryCertificateDesign();

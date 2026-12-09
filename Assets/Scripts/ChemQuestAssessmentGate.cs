@@ -184,10 +184,10 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
 
     public void OpenPostIfEligible()
     {
-        if(ChemQuestCertificate.AllLevelsComplete() && !PostCompleted && HasProfile())Open(true);
+        if(ChemQuestCertificate.AllLevelsComplete() && PreCompleted && !PostCompleted && HasProfile())Open(true);
     }
 
-    private static bool HasProfile()
+    internal static bool HasProfile()
     {
         return !string.IsNullOrWhiteSpace(PlayerPrefs.GetString("StudentName","")) &&
                !string.IsNullOrWhiteSpace(PlayerPrefs.GetString("StudentSchool","")) &&
@@ -250,7 +250,8 @@ public sealed class ChemQuestAssessmentGate : MonoBehaviour
             PlayerPrefs.GetInt(ScoreKey,0)+"/"+ItemCount);
         GetComponent<ChemQuestMainMenuExtras>()?.RefreshTestResults();
         CloseOverlay();
-        ShowResults(post, post ? (Action)(() => SceneManager.LoadScene("ChemQuestCertificate")) : null);
+        bool returnToCertificate = post || SceneManager.GetActiveScene().name == "ChemQuestCertificate";
+        ShowResults(post, returnToCertificate ? (Action)(() => SceneManager.LoadScene("ChemQuestCertificate")) : null);
     }
 
     internal void OpenResults(bool isPost)
