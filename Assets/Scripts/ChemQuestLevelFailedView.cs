@@ -11,10 +11,10 @@ public sealed class ChemQuestLevelFailedView : MonoBehaviour
     private static readonly Color Gold = new Color32(255, 194, 76, 255);
     private static readonly Color Teal = new Color32(0, 135, 143, 255);
 
-    private GameObject view;
-    private TMP_Text remaining;
-    private Button retry;
-    private Button levelSelection;
+    [SerializeField] private GameObject view;
+    [SerializeField] private TMP_Text remaining;
+    [SerializeField] private Button retry;
+    [SerializeField] private Button levelSelection;
     private Button originalRetry;
     private Button originalLevelSelection;
     private CanvasGroup originalGroup;
@@ -36,9 +36,35 @@ public sealed class ChemQuestLevelFailedView : MonoBehaviour
         if (!System.Text.RegularExpressions.Regex.IsMatch(scene.name, @"^Stage[1-5]Level[1-3]$"))
             return;
 
+        foreach (var root in scene.GetRootGameObjects())
+            if (root.GetComponentInChildren<ChemQuestLevelFailedView>(true) != null) return;
+
         var host = new GameObject("ChemQuestLevelFailedView");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<ChemQuestLevelFailedView>();
+    }
+
+#if UNITY_EDITOR
+    public void BuildEditablePopup()
+    {
+        if (view != null) return;
+        BuildView();
+        remaining.text = "--/5 REMAINING";
+        view.SetActive(false);
+    }
+#endif
+
+    private void Start()
+    {
+        if (view == null) return;
+        BindActions();
+        view.SetActive(false);
+    }
+
+    private void BindActions()
+    {
+        retry.onClick.AddListener(() => InvokeOriginal(originalRetry));
+        levelSelection.onClick.AddListener(() => InvokeOriginal(originalLevelSelection));
     }
 
     private void LateUpdate()
@@ -105,7 +131,11 @@ public sealed class ChemQuestLevelFailedView : MonoBehaviour
         originalGroup.alpha = 0;
         originalGroup.blocksRaycasts = false;
 
-        if (view == null) BuildView();
+        if (view == null)
+        {
+            BuildView();
+            BindActions();
+        }
         levelSelection.gameObject.SetActive(originalLevelSelection != null);
         view.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(retry.gameObject);
@@ -184,9 +214,9 @@ public sealed class ChemQuestLevelFailedView : MonoBehaviour
             new Vector2(134, 0), new Vector2(250, 44), Color.white);
 
         retry = AddButton(card.transform, "Retry Level", "RETRY LEVEL", new Vector2(0, -96),
-            new Vector2(502, 66), Teal, () => InvokeOriginal(originalRetry));
+            new Vector2(502, 66), Teal);
         levelSelection = AddButton(card.transform, "Level Selection", "LEVEL SELECTION",
-            new Vector2(0, -150), new Vector2(245, 37), Navy, () => InvokeOriginal(originalLevelSelection));
+            new Vector2(0, -150), new Vector2(245, 37), Navy);
     }
 
     private static void InvokeOriginal(Button button)
@@ -196,13 +226,12 @@ public sealed class ChemQuestLevelFailedView : MonoBehaviour
     }
 
     private Button AddButton(Transform parent, string name, string label, Vector2 position,
-        Vector2 size, Color color, UnityEngine.Events.UnityAction action)
+        Vector2 size, Color color)
     {
         var image = AddImage(parent, name, position, size, color, true);
         image.raycastTarget = true;
         var button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
-        button.onClick.AddListener(action);
         AddLabel(image.transform, "Label", label, name == "Retry Level" ? 29 : 16,
             Vector2.zero, size, Color.white);
         return button;
@@ -227,6 +256,8 @@ public sealed class ChemQuestLevelFailedView : MonoBehaviour
 
     private Sprite RoundedSprite()
     {
+        var asset = Resources.Load<Sprite>("ChemQuestRoundedPanel");
+        if (asset != null) return asset;
         if (roundedSprite != null) return roundedSprite;
         const int size = 40;
         const int radius = 16;

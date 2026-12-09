@@ -91,6 +91,8 @@ public static class ChemQuestLevelSelectButtons
     }
 
 #if UNITY_EDITOR
+    public static int SaveSelectionDesign(Scene scene) => Apply(scene, recordUndo: true);
+
     [MenuItem("ChemQuest/Apply Selection Button Design", true)]
     private static bool CanStyleOpenScene()
     {
