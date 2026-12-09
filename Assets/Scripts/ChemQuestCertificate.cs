@@ -27,8 +27,6 @@ public class ChemQuestCertificate : MonoBehaviour
     private static (int Stage, string Title) pendingStage;
     private int certificateStage;
     private string stageTitle;
-    private Texture2D stageSealTexture;
-    private Sprite stageSealSprite;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetPendingStage() => pendingStage = default;
@@ -735,46 +733,17 @@ public class ChemQuestCertificate : MonoBehaviour
 
         Image(decoration.transform, "RecipientRule", new Vector2(-218, -5),
             new Vector2(490, 2), Gold).raycastTarget = false;
-        if (mastery)
-        {
-            var scoreFrame = Image(decoration.transform, "MasteryScoreFrame", new Vector2(340, 41),
-                new Vector2(176, 124), amber);
-            scoreFrame.raycastTarget = false;
-            Image(scoreFrame.transform, "Paper", Vector2.zero, new Vector2(170, 118), paper).raycastTarget = false;
-            PositionText("Score", new Vector2(340, 24), new Vector2(151, 77), 22, ink);
-            Txt(scoreFrame.transform, "ScoreSealMark", "MASTERY", 18,
-                new Vector2(0, 36), new Vector2(112, 30), amber);
-        }
-        else
-        {
-            const float sealY = 36f;
-            var seal = Image(decoration.transform, "GoldScoreSeal", new Vector2(340, sealY),
-                new Vector2(182, 182), Color.white);
-            seal.raycastTarget = false;
-            const int size = 192;
-            stageSealTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            var pixels = new Color32[size * size];
-            var center = Vector2.one * (size - 1) * .5f;
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                var offset = new Vector2(x, y) - center;
-                float radius = offset.magnitude;
-                float edge = 90f + 3f * Mathf.Cos(20f * Mathf.Atan2(offset.y, offset.x));
-                Color32 color = radius < 83f && radius > 79f ? amber : Gold;
-                if (radius < 77f) color = new Color32(253, 222, 142, 255);
-                color.a = (byte)Mathf.Clamp(Mathf.RoundToInt((edge - radius) * 255f), 0, 255);
-                pixels[y * size + x] = color;
-            }
-            stageSealTexture.SetPixels32(pixels);
-            stageSealTexture.Apply(false, true);
-            stageSealSprite = Sprite.Create(stageSealTexture, new Rect(0, 0, size, size),
-                Vector2.one * .5f);
-            seal.sprite = stageSealSprite;
-            PositionText("Score", new Vector2(340, sealY - 12), new Vector2(151, 86), 22, ink);
-            Txt(decoration.transform, "ScoreSealMark", "CQ", 24,
-                new Vector2(340, sealY + 43), new Vector2(112, 34), amber);
-        }
+        float sealY = mastery ? 41f : 36f;
+        var sealObject = new GameObject("GoldScoreSeal", typeof(RectTransform), typeof(RawImage));
+        sealObject.transform.SetParent(decoration.transform, false);
+        var seal = sealObject.GetComponent<RawImage>();
+        seal.rectTransform.anchoredPosition = new Vector2(340, sealY);
+        seal.rectTransform.sizeDelta = Vector2.one * (mastery ? 158f : 182f);
+        seal.texture = Resources.Load<Texture2D>("ChemQuestCertificateSeal");
+        seal.raycastTarget = false;
+        PositionText("Score", new Vector2(340, sealY - 12), new Vector2(151, 86), 22, ink);
+        Txt(decoration.transform, "ScoreSealMark", mastery ? "MASTERY" : "CQ", mastery ? 18 : 24,
+            new Vector2(340, sealY + (mastery ? 35 : 43)), new Vector2(112, 34), amber);
         if (mastery)
         {
             PositionText("Stages", new Vector2(0, -48), new Vector2(960, 24), 16, ink);
@@ -793,12 +762,6 @@ public class ChemQuestCertificate : MonoBehaviour
         }
         PositionText("CertificateMetadata", new Vector2(0, -244),
             new Vector2(950, 26), 13, ink);
-    }
-
-    private void OnDestroy()
-    {
-        if (stageSealSprite != null) Destroy(stageSealSprite);
-        if (stageSealTexture != null) Destroy(stageSealTexture);
     }
 
     private void Refresh()
