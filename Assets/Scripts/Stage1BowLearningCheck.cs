@@ -2,6 +2,7 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 // Shared formative BOW learning check for all three Stage 1 levels.
 // The level is only recorded as completed after both questions are answered.
@@ -257,6 +258,35 @@ public sealed class Stage1BowLearningCheck : MonoBehaviour
         tipLabel.text="";
     }
 
+    private void ShowRetryLevelPopup(bool hasEnergy)
+    {
+        activeCheck=false;
+        onFinished=null;
+        overlay.transform.Find("BowCard").gameObject.SetActive(false);
+
+        var panel=MakeImage("BowRetryLevelPopup",overlay.transform,navy);
+        SetRect(panel.rectTransform,Vector2.zero,new Vector2(810,390));
+        MakeText("Title",panel.transform,hasEnergy ? "LEVEL FAILED" : "OUT OF ENERGY",
+            31,gold,new Vector2(0,119),new Vector2(765,52));
+        MakeText("Message",panel.transform,
+            hasEnergy ? "Two incorrect answers. You lost 1 energy. Retry the level to continue." :
+                "You lost 1 energy. Wait for energy to regenerate before retrying.",
+            22,Color.white,new Vector2(0,18),new Vector2(710,92));
+
+        var action=MakeImage("RetryAction",panel.transform,teal);
+        var size=new Vector2(390,65);
+        SetRect(action.rectTransform,new Vector2(0,-111),size);
+        MakeText("Label",action.transform,hasEnergy ? "RETRY LEVEL" : "LEVEL SELECTION",
+            20,Color.white,Vector2.zero,size);
+        action.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+        {
+            if (hasEnergy && EnergyManager.Instance != null && EnergyManager.Instance.HasEnergy)
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            else
+                SceneManager.LoadScene("Stage1LevelSelection");
+        });
+    }
+
     private void Answer(int choice)
     {
         if(!activeCheck || overlay==null || !overlay.activeSelf)return;
@@ -277,13 +307,14 @@ public sealed class Stage1BowLearningCheck : MonoBehaviour
                 return;
             }
 
-            wrongAnswersThisQuestion=0;
             var energy=EnergyManager.Instance;
-            if (energy != null && energy.LoseEnergy())
-                tipLabel.text=energy.HasEnergy ? "1 energy lost. Try this question again." :
-                    "Out of energy. Wait for energy to regenerate before trying again.";
-            else
-                tipLabel.text="Incorrect. Try this question again.";
+            if (energy == null || !energy.LoseEnergy())
+            {
+                tipLabel.text="Unable to retry while energy is unavailable.";
+                return;
+            }
+
+            ShowRetryLevelPopup(energy.HasEnergy);
             return;
         }
         ChemQuestSoundtrack.Correct();
