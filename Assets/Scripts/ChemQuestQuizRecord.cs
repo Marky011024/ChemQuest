@@ -6,12 +6,19 @@ internal static class ChemQuestQuizRecord
 {
     internal const int QuestionsPerLevel = 2;
     private static string activeQuestion;
+    private static bool trackActiveHint;
 
     private static string Prefix(int stage, int level, int question) =>
         $"Stage{stage}Level{level}QuizQuestion{question + 1}";
 
+    private static string PuzzleEnergyKey(string levelScene) => levelScene + "PuzzleEnergyLost";
+
+    internal static int ReadPuzzleEnergy(int stage, int level) =>
+        PlayerPrefs.GetInt(PuzzleEnergyKey($"Stage{stage}Level{level}"));
+
     internal static IEnumerable<string> Keys(int stage, int level)
     {
+        yield return PuzzleEnergyKey($"Stage{stage}Level{level}");
         for (int question = 0; question < QuestionsPerLevel; question++)
         {
             var prefix = Prefix(stage, level, question);
@@ -25,7 +32,7 @@ internal static class ChemQuestQuizRecord
     internal static IDisposable RecordAnswer(int stage, int level, int question, bool correct)
     {
         var prefix = Prefix(stage, level, question);
-        if (PlayerPrefs.HasKey(prefix + "Score")) return null;
+        if (PlayerPrefs.HasKey(prefix + "Score")) return new AnswerScope(prefix, trackHint: false);
 
         int attempts = PlayerPrefs.GetInt(prefix + "Attempts") + 1;
         PlayerPrefs.SetInt(prefix + "Attempts", attempts);
@@ -36,14 +43,21 @@ internal static class ChemQuestQuizRecord
 
     internal static void RecordHint()
     {
-        if (activeQuestion != null) PlayerPrefs.SetInt(activeQuestion + "Hint", 1);
+        if (trackActiveHint && activeQuestion != null) PlayerPrefs.SetInt(activeQuestion + "Hint", 1);
     }
 
-    internal static void RecordEnergyDeduction()
+    internal static void RecordEnergyDeduction(string levelScene)
     {
-        if (activeQuestion == null) return;
-        string key = activeQuestion + "Energy";
-        PlayerPrefs.SetInt(key, PlayerPrefs.GetInt(key) + 1);
+        if (activeQuestion != null)
+        {
+            string quizKey = activeQuestion + "Energy";
+            PlayerPrefs.SetInt(quizKey, PlayerPrefs.GetInt(quizKey) + 1);
+        }
+        else if (System.Text.RegularExpressions.Regex.IsMatch(levelScene, @"^Stage[1-5]Level[1-3]$"))
+        {
+            string puzzleKey = PuzzleEnergyKey(levelScene);
+            PlayerPrefs.SetInt(puzzleKey, PlayerPrefs.GetInt(puzzleKey) + 1);
+        }
     }
 
     internal static bool Read(int stage, int level, int question, out int score,
@@ -61,15 +75,20 @@ internal static class ChemQuestQuizRecord
     {
         private readonly string previousQuestion;
 
-        internal AnswerScope(string question)
+        private readonly bool previousTrackHint;
+
+        internal AnswerScope(string question, bool trackHint = true)
         {
             previousQuestion = activeQuestion;
+            previousTrackHint = trackActiveHint;
             activeQuestion = question;
+            trackActiveHint = trackHint;
         }
 
         public void Dispose()
         {
             activeQuestion = previousQuestion;
+            trackActiveHint = previousTrackHint;
             PlayerPrefs.Save();
         }
     }

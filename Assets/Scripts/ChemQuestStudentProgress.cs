@@ -115,6 +115,8 @@ public static class ChemQuestStudentProgress
             yield return prefix+"Unlocked";
             yield return prefix+"RetryCount";
             yield return prefix+"RetryTrackingStarted";
+            foreach (string key in ChemQuestQuizRecord.Keys(stage, level))
+                yield return key;
             // Level 1 original and later stage game variants
             yield return prefix+"Attempts";
         }

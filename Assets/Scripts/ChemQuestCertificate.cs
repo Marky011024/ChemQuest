@@ -344,8 +344,8 @@ public class ChemQuestCertificate : MonoBehaviour
         header.raycastTarget = false;
 
         string[] labels = {"MODULE", "LAB STATUS", "QUIZ SCORE", "ATTEMPTS / RETRIES",
-            "HINT USED", "ENERGY LOST", "RESULT"};
-        float[] widths = {94f, 130f, 128f, 193f, 119f, 140f, 176f};
+            "HINT USED", "QUIZ ENERGY LOST", "PUZZLE ENERGY LOST", "RESULT"};
+        float[] widths = {75f, 108f, 105f, 160f, 90f, 146f, 160f, 136f};
         float left = -490f;
         for (int column = 0; column < labels.Length; column++)
         {
@@ -375,7 +375,9 @@ public class ChemQuestCertificate : MonoBehaviour
         bool allScoresRecorded = true;
         for (int stage = 1; stage <= 5; stage++)
         {
-            int points = 0, answered = 0, attempts = 0, retries = 0, energy = 0;
+            int points = 0, answered = 0, attempts = 0, retries = 0, energy = 0, puzzleEnergy = 0;
+            for (int level = 1; level <= 3; level++)
+                puzzleEnergy += ChemQuestQuizRecord.ReadPuzzleEnergy(stage, level);
             bool hint = false;
             for (int level = 1; level <= 3; level++)
             for (int question = 0; question < ChemQuestQuizRecord.QuestionsPerLevel; question++)
@@ -400,7 +402,8 @@ public class ChemQuestCertificate : MonoBehaviour
             Set($"Module{stage}Column3", attempts > 0 ? $"{attempts} / {retries}" : "--");
             Set($"Module{stage}Column4", hint ? "Yes" : hasModuleScore ? "No" : "--");
             Set($"Module{stage}Column5", hasModuleScore || energy > 0 ? energy.ToString() : "--");
-            Set($"Module{stage}Column6", hasModuleScore ? "Quiz complete" :
+            Set($"Module{stage}Column6", puzzleEnergy.ToString());
+            Set($"Module{stage}Column7", hasModuleScore ? "Quiz complete" :
                 completed ? "Stage complete" : "In progress");
         }
         Set("Score", allScoresRecorded

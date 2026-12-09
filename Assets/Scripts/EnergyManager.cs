@@ -259,6 +259,7 @@ public class EnergyManager : MonoBehaviour
             lastUpdate = DateTime.UtcNow;
 
         CurrentEnergy--;
+        ChemQuestQuizRecord.RecordEnergyDeduction(SceneManager.GetActiveScene().name);
 
         SaveEnergy();
         OnEnergyChanged?.Invoke();
